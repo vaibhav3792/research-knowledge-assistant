@@ -9,6 +9,7 @@ class RetrievalMetrics:
     precision_at_k: float
     recall_at_k: float
     hit_rate_at_k: float
+    reciprocal_rank: float
 
 
 def calculate_retrieval_metrics(
@@ -16,18 +17,15 @@ def calculate_retrieval_metrics(
     relevant_ids: set[str],
     k: int,
 ) -> RetrievalMetrics:
-    """Calculate Precision@K, Recall@K, and Hit Rate@K.
+    """
+    Calculate retrieval metrics for a single query.
 
-    Args:
-        retrieved_ids: Chunk IDs returned by the retriever, in ranked order.
-        relevant_ids: Set of chunk IDs considered relevant to the query.
-        k: Maximum number of retrieved results to evaluate.
+    Precision@K uses K as its denominator, even when fewer than K
+    results are returned.
 
-    Returns:
-        RetrievalMetrics containing the three evaluation metrics.
-
-    Raises:
-        ValueError: If k is not a positive integer or relevant_ids is empty.
+    Reciprocal rank is based on the position of the first relevant
+    result within the top K retrieved results. It is zero when no
+    relevant result appears in the top K.
     """
     if isinstance(k, bool) or not isinstance(k, int) or k <= 0:
         raise ValueError("k must be a positive integer.")
@@ -46,25 +44,45 @@ def calculate_retrieval_metrics(
     recall = relevant_retrieved / len(relevant_ids)
     hit_rate = 1.0 if relevant_retrieved > 0 else 0.0
 
+    reciprocal_rank = 0.0
+
+    for rank, chunk_id in enumerate(top_k_ids, start=1):
+        if chunk_id in relevant_ids:
+            reciprocal_rank = 1.0 / rank
+            break
+
     return RetrievalMetrics(
         precision_at_k=precision,
         recall_at_k=recall,
         hit_rate_at_k=hit_rate,
+        reciprocal_rank=reciprocal_rank,
     )
 
 
 def calculate_average_metrics(
     metrics: list[RetrievalMetrics],
 ) -> RetrievalMetrics:
-    """Calculate mean retrieval metrics across multiple queries."""
+    """
+    Calculate macro-averaged retrieval metrics across queries.
 
+    The average reciprocal rank is Mean Reciprocal Rank (MRR).
+    """
     if not metrics:
-        raise ValueError("metrics must contain at least one result.")
+        raise ValueError("metrics must contain at least one item.")
 
     count = len(metrics)
 
     return RetrievalMetrics(
-        precision_at_k=sum(m.precision_at_k for m in metrics) / count,
-        recall_at_k=sum(m.recall_at_k for m in metrics) / count,
-        hit_rate_at_k=sum(m.hit_rate_at_k for m in metrics) / count,
+        precision_at_k=sum(
+            metric.precision_at_k for metric in metrics
+        ) / count,
+        recall_at_k=sum(
+            metric.recall_at_k for metric in metrics
+        ) / count,
+        hit_rate_at_k=sum(
+            metric.hit_rate_at_k for metric in metrics
+        ) / count,
+        reciprocal_rank=sum(
+            metric.reciprocal_rank for metric in metrics
+        ) / count,
     )

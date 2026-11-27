@@ -1,7 +1,10 @@
+
 import argparse
+from datetime import datetime, timezone
 import json
-from pathlib import Path
 import math
+from pathlib import Path
+from uuid import uuid4
 
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
@@ -13,13 +16,15 @@ from app.retrieval.evaluation import (
     calculate_retrieval_metrics,
 )
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_DATASET_PATH = (
     PROJECT_ROOT / "data" / "evaluation" / "retrieval_eval.json"
 )
 
+DEFAULT_REPORT_DIR = (
+    PROJECT_ROOT / "data" / "evaluation" / "reports"
+)
 
 
 def load_evaluation_dataset(dataset_path: Path) -> dict:
@@ -56,7 +61,6 @@ def load_evaluation_dataset(dataset_path: Path) -> dict:
 
     chunk_ids = set()
 
-    # Validate chunks.
     for index, chunk in enumerate(chunks):
         if not isinstance(chunk, dict):
             raise ValueError(
@@ -71,9 +75,7 @@ def load_evaluation_dataset(dataset_path: Path) -> dict:
             )
 
         if chunk_id in chunk_ids:
-            raise ValueError(
-                f"Duplicate chunk ID found: {chunk_id}"
-            )
+            raise ValueError(f"Duplicate chunk ID found: {chunk_id}")
 
         chunk_ids.add(chunk_id)
 
@@ -106,7 +108,6 @@ def load_evaluation_dataset(dataset_path: Path) -> dict:
 
     query_ids = set()
 
-    # Validate queries.
     for index, query_data in enumerate(queries):
         if not isinstance(query_data, dict):
             raise ValueError(
@@ -121,9 +122,7 @@ def load_evaluation_dataset(dataset_path: Path) -> dict:
             )
 
         if query_id in query_ids:
-            raise ValueError(
-                f"Duplicate query ID found: {query_id}"
-            )
+            raise ValueError(f"Duplicate query ID found: {query_id}")
 
         query_ids.add(query_id)
 
@@ -190,8 +189,13 @@ def create_evaluation_documents(chunks: list[dict]) -> list[Document]:
 def evaluate_retrieval(
     dataset_path: Path = DEFAULT_DATASET_PATH,
     top_k: int | None = None,
-) -> None:
-    """Evaluate semantic retrieval using an isolated in-memory Chroma collection."""
+) -> dict:
+    """
+    Run retrieval evaluation and return a structured report.
+
+    This function does not print or save the report. Those responsibilities
+    belong to the CLI/presentation and persistence functions.
+    """
 
     if top_k is None:
         top_k = settings.retrieval_top_k
@@ -200,7 +204,6 @@ def evaluate_retrieval(
         raise ValueError("top_k must be a positive integer.")
 
     dataset = load_evaluation_dataset(dataset_path)
-
     documents = create_evaluation_documents(dataset["chunks"])
 
     chunk_ids = [
@@ -210,18 +213,10 @@ def evaluate_retrieval(
 
     embeddings = get_embeddings()
 
-    query_metrics = []
-
-    print("\nRetrieval Evaluation")
-    print("=" * 60)
-    print(f"Dataset: {dataset_path.name}")
-    print(f"Total chunks: {len(documents)}")
-    print(f"Total queries: {len(dataset['queries'])}")
-    print(f"Evaluation K: {top_k}")
-    print("=" * 60)
-
+    # A unique collection isolates each evaluation run. It avoids accidentally
+    # reusing data from another run in the same Chroma client.
     vector_store = Chroma(
-        collection_name="retrieval_evaluation",
+        collection_name=f"retrieval_eval_{uuid4().hex}",
         embedding_function=embeddings,
     )
 
@@ -229,6 +224,9 @@ def evaluate_retrieval(
         documents=documents,
         ids=chunk_ids,
     )
+
+    query_results = []
+    query_metrics = []
 
     for query_data in dataset["queries"]:
         query_id = query_data["query_id"]
@@ -253,40 +251,113 @@ def evaluate_retrieval(
 
         query_metrics.append(metrics)
 
-        print(f"\nQuery: {query_id}")
-        print(f"Question: {query}")
-        print(f"Retrieved IDs: {retrieved_ids}")
-        print(f"Relevant IDs: {sorted(relevant_ids)}")
-        print(
-            f"Precision@{top_k}: "
-            f"{metrics.precision_at_k:.3f}"
-        )
-        print(
-            f"Recall@{top_k}: "
-            f"{metrics.recall_at_k:.3f}"
-        )
-        print(
-            f"Hit Rate@{top_k}: "
-            f"{metrics.hit_rate_at_k:.3f}"
+        query_results.append(
+            {
+                "query_id": query_id,
+                "query": query,
+                "retrieved_chunk_ids": retrieved_ids,
+                "relevant_chunk_ids": sorted(relevant_ids),
+                "precision_at_k": metrics.precision_at_k,
+                "recall_at_k": metrics.recall_at_k,
+                "hit_rate_at_k": metrics.hit_rate_at_k,
+                "reciprocal_rank": metrics.reciprocal_rank,
+            }
         )
 
     average_metrics = calculate_average_metrics(query_metrics)
 
+    return {
+        "metadata": {
+            "dataset_name": dataset_path.name,
+            "dataset_description": dataset.get("description"),
+            "embedding_model": settings.embedding_model,
+            "top_k": top_k,
+            "chunk_count": len(documents),
+            "query_count": len(dataset["queries"]),
+            "evaluation_timestamp": datetime.now(
+                timezone.utc
+            ).isoformat(),
+        },
+        "aggregate_metrics": {
+            "precision_at_k": average_metrics.precision_at_k,
+            "recall_at_k": average_metrics.recall_at_k,
+            "hit_rate_at_k": average_metrics.hit_rate_at_k,
+            "mrr": average_metrics.reciprocal_rank,
+        },
+        "query_results": query_results,
+    }
+
+
+def save_evaluation_report(
+    report: dict,
+    output_path: Path,
+) -> Path:
+    """Save a structured evaluation report as JSON."""
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with output_path.open("w", encoding="utf-8") as file:
+        json.dump(
+            report,
+            file,
+            indent=4,
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+
+    return output_path
+
+
+def build_default_output_path() -> Path:
+    """Create a timestamped report path using UTC time."""
+
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+
+    return DEFAULT_REPORT_DIR / f"retrieval_{timestamp}.json"
+
+
+def print_evaluation_report(report: dict) -> None:
+    """Print a human-readable summary of an evaluation report."""
+
+    metadata = report["metadata"]
+    metrics = report["aggregate_metrics"]
+
+    top_k = metadata["top_k"]
+
+    print("\nRetrieval Evaluation")
+    print("=" * 60)
+    print(f"Dataset: {metadata['dataset_name']}")
+    print(f"Embedding model: {metadata['embedding_model']}")
+    print(f"Total chunks: {metadata['chunk_count']}")
+    print(f"Total queries: {metadata['query_count']}")
+    print(f"Evaluation K: {top_k}")
+    print("=" * 60)
+
+    for result in report["query_results"]:
+        print(f"\nQuery: {result['query_id']}")
+        print(f"Question: {result['query']}")
+        print(f"Retrieved IDs: {result['retrieved_chunk_ids']}")
+        print(f"Relevant IDs: {result['relevant_chunk_ids']}")
+        print(
+            f"Precision@{top_k}: {result['precision_at_k']:.3f}"
+        )
+        print(
+            f"Recall@{top_k}: {result['recall_at_k']:.3f}"
+        )
+        print(
+            f"Hit Rate@{top_k}: {result['hit_rate_at_k']:.3f}"
+        )
+        print(
+            f"Reciprocal Rank: {result['reciprocal_rank']:.3f}"
+        )
+
     print("\n" + "=" * 60)
     print("AGGREGATE RETRIEVAL RESULTS")
     print("=" * 60)
-    print(
-        f"Average Precision@{top_k}: "
-        f"{average_metrics.precision_at_k:.3f}"
-    )
-    print(
-        f"Average Recall@{top_k}: "
-        f"{average_metrics.recall_at_k:.3f}"
-    )
-    print(
-        f"Average Hit Rate@{top_k}: "
-        f"{average_metrics.hit_rate_at_k:.3f}"
-    )
+    print(f"Average Precision@{top_k}: {metrics['precision_at_k']:.3f}")
+    print(f"Average Recall@{top_k}: {metrics['recall_at_k']:.3f}")
+    print(f"Average Hit Rate@{top_k}: {metrics['hit_rate_at_k']:.3f}")
+    print(f"Mean Reciprocal Rank: {metrics['mrr']:.3f}")
     print("=" * 60)
 
 
@@ -302,9 +373,22 @@ def main() -> None:
         help="Number of chunks to retrieve per query.",
     )
 
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Optional path for the JSON evaluation report.",
+    )
+
     args = parser.parse_args()
 
-    evaluate_retrieval(top_k=args.top_k)
+    report = evaluate_retrieval(top_k=args.top_k)
+
+    output_path = args.output or build_default_output_path()
+    saved_path = save_evaluation_report(report, output_path)
+
+    print_evaluation_report(report)
+    print(f"\nJSON report saved to: {saved_path}")
 
 
 if __name__ == "__main__":

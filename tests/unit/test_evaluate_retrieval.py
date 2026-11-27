@@ -8,6 +8,13 @@ from scripts.evaluate_retrieval import (
 )
 
 
+from datetime import datetime
+from types import SimpleNamespace
+
+import scripts.evaluate_retrieval as evaluation_module
+
+
+
 @pytest.fixture
 def valid_dataset():
     return {
@@ -262,3 +269,146 @@ def test_load_evaluation_dataset_rejects_non_finite_metadata(
 
     with pytest.raises(ValueError, match="finite number"):
         load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
+
+
+
+def test_evaluate_retrieval_returns_structured_report(
+    tmp_path, valid_dataset, monkeypatch
+):
+    dataset_path = write_dataset(tmp_path, valid_dataset)
+
+    class FakeVectorStore:
+        def __init__(self, **kwargs):
+            self.documents = []
+
+        def add_documents(self, documents, ids):
+            self.documents = documents
+
+        def similarity_search(self, query, k):
+            return [
+                SimpleNamespace(
+                    metadata={"chunk_id": "chunk-1"}
+                )
+            ]
+
+    monkeypatch.setattr(
+        evaluation_module,
+        "get_embeddings",
+        lambda: object(),
+    )
+    monkeypatch.setattr(
+        evaluation_module,
+        "Chroma",
+        FakeVectorStore,
+    )
+    monkeypatch.setattr(
+        evaluation_module.settings,
+        "embedding_model",
+        "test-embedding-model",
+    )
+
+    report = evaluation_module.evaluate_retrieval(
+        dataset_path=dataset_path,
+        top_k=2,
+    )
+
+    assert report["metadata"]["dataset_name"] == "evaluation.json"
+    assert report["metadata"]["dataset_description"] == (
+        "Test evaluation dataset"
+    )
+    assert report["metadata"]["embedding_model"] == "test-embedding-model"
+    assert report["metadata"]["top_k"] == 2
+    assert report["metadata"]["chunk_count"] == 2
+    assert report["metadata"]["query_count"] == 1
+
+    # Ensure the timestamp is a valid ISO-formatted datetime.
+    datetime.fromisoformat(
+        report["metadata"]["evaluation_timestamp"]
+    )
+
+    assert report["aggregate_metrics"] == {
+        "precision_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "hit_rate_at_k": 1.0,
+        "mrr": 1.0,
+    }
+
+    assert report["query_results"] == [
+        {
+            "query_id": "q1",
+            "query": "How does RAG work?",
+            "retrieved_chunk_ids": ["chunk-1"],
+            "relevant_chunk_ids": ["chunk-1"],
+            "precision_at_k": 0.5,
+            "recall_at_k": 1.0,
+            "hit_rate_at_k": 1.0,
+            "reciprocal_rank": 1.0,
+        }
+    ]
+
+
+def test_evaluate_retrieval_rejects_invalid_top_k(tmp_path):
+    with pytest.raises(ValueError, match="positive integer"):
+        evaluation_module.evaluate_retrieval(
+            dataset_path=tmp_path / "unused.json",
+            top_k=0,
+        )
+
+
+def test_save_evaluation_report_creates_parent_directories(tmp_path):
+    report = {
+        "metadata": {"top_k": 3},
+        "aggregate_metrics": {"mrr": 0.75},
+        "query_results": [],
+    }
+
+    output_path = tmp_path / "nested" / "reports" / "report.json"
+
+    saved_path = evaluation_module.save_evaluation_report(
+        report,
+        output_path,
+    )
+
+    assert saved_path == output_path
+    assert output_path.exists()
+
+    with output_path.open("r", encoding="utf-8") as file:
+        saved_report = json.load(file)
+
+    assert saved_report == report
+
+
+def test_build_default_output_path_uses_reports_directory():
+    output_path = evaluation_module.build_default_output_path()
+
+    assert output_path.parent == evaluation_module.DEFAULT_REPORT_DIR
+    assert output_path.name.startswith("retrieval_")
+    assert output_path.suffix == ".json"
+
+
+def test_print_evaluation_report_displays_aggregate_metrics(capsys):
+    report = {
+        "metadata": {
+            "dataset_name": "evaluation.json",
+            "embedding_model": "test-model",
+            "chunk_count": 10,
+            "query_count": 2,
+            "top_k": 3,
+        },
+        "aggregate_metrics": {
+            "precision_at_k": 0.5,
+            "recall_at_k": 0.75,
+            "hit_rate_at_k": 1.0,
+            "mrr": 0.8,
+        },
+        "query_results": [],
+    }
+
+    evaluation_module.print_evaluation_report(report)
+
+    output = capsys.readouterr().out
+
+    assert "evaluation.json" in output
+    assert "test-model" in output
+    assert "Mean Reciprocal Rank: 0.800" in output
+    assert "Average Precision@3: 0.500" in output
