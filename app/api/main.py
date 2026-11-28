@@ -66,7 +66,14 @@ def query_documents(request: QueryRequest) -> AnswerResponse:
             filters=request.filters,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        logger.warning(
+            "Invalid retrieval request. error_type=%s",
+            type(exc).__name__,
+        )
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid query or retrieval filters.",
+        ) from None
     except Exception as exc:
         logger.error(
             "Unexpected error during document retrieval. error_type=%s",
@@ -181,7 +188,14 @@ def upload_document(
                 register=False,
             )
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            logger.warning(
+                "Invalid uploaded document. error_type=%s",
+                type(exc).__name__,
+            )
+            raise HTTPException(
+                status_code=400,
+                detail="Uploaded document is invalid or could not be read.",
+            ) from None
         except Exception as exc:
             logger.error(
                 "Unexpected error during document ingestion. error_type=%s",
@@ -193,6 +207,12 @@ def upload_document(
             ) from None
 
         if result.skipped:
+            # The file may already have been moved before ingestion
+            # discovers that another request registered this document.
+            if stored_path is not None and stored_path.exists():
+                stored_path.unlink()
+                stored_path = None
+
             response.status_code = status.HTTP_200_OK
             return UploadResponse(
                 document_id=result.document_id,

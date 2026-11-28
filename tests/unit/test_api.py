@@ -159,6 +159,30 @@ def test_query_endpoint_rejects_invalid_top_k(client):
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize("top_k", [101, True, -1])
+def test_query_endpoint_rejects_out_of_range_or_non_integer_top_k(
+    client, top_k
+):
+    response = client.post(
+        "/api/v1/query",
+        json={
+            "question": "What is RAG?",
+            "top_k": top_k,
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_query_endpoint_rejects_question_over_maximum_length(client):
+    response = client.post(
+        "/api/v1/query",
+        json={"question": "x" * 2001},
+    )
+
+    assert response.status_code == 422
+
+
 def test_query_endpoint_rejects_unsupported_filter(client):
     response = client.post(
         "/api/v1/query",
@@ -169,7 +193,7 @@ def test_query_endpoint_rejects_unsupported_filter(client):
     )
 
     assert response.status_code == 400
-    assert "Unsupported filter field" in response.json()["detail"]
+    assert response.json()["detail"] == "Invalid query or retrieval filters."
 
 
 def test_query_endpoint_returns_400_for_retrieval_validation_error(
@@ -193,7 +217,7 @@ def test_query_endpoint_returns_400_for_retrieval_validation_error(
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "Invalid retrieval parameters."
+    assert response.json()["detail"] == "Invalid query or retrieval filters."
 
 
 def test_query_endpoint_handles_unexpected_retrieval_error(
@@ -490,7 +514,10 @@ def test_upload_endpoint_rejects_malformed_pdf(
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"]
+    assert response.json()["detail"] == (
+        "Uploaded document is invalid or could not be read."
+    )
+    assert str(tmp_path) not in response.text
 
     # The failed upload must not leave a stored file behind.
     assert list(tmp_path.iterdir()) == []
@@ -640,3 +667,40 @@ def test_upload_endpoint_can_retry_after_indexing_failure(
 
     # Indexing happened only for the failed attempt and successful retry.
     assert len(index_calls) == 2
+
+
+def test_upload_endpoint_cleans_up_file_when_ingestion_detects_duplicate(
+    client, monkeypatch, tmp_path
+):
+    """Clean up the stored file when ingestion detects a duplicate."""
+
+    monkeypatch.setattr(main.settings, "documents_dir", tmp_path)
+    monkeypatch.setattr(
+        main,
+        "document_registry",
+        DocumentRegistry(tmp_path.parent / (tmp_path.name + "_registry.db")),
+    )
+
+    def fake_ingest(file_path, registry, register=True):
+        return IngestionResult(
+            document_id=compute_file_hash(file_path),
+            documents=[],
+            skipped=True,
+        )
+
+    monkeypatch.setattr(main, "ingest_document", fake_ingest)
+
+    response = client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "duplicate.txt",
+                b"Research content",
+                "text/plain",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["skipped"] is True
+    assert list(tmp_path.iterdir()) == []

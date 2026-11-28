@@ -169,7 +169,7 @@ Documents are identified using SHA-256 hashes of their original file contents.
 
 - Identical file contents receive the same document identity.
 - Modified file contents receive a different identity.
-- Duplicate detection currently uses an in-memory document registry.
+- Duplicate detection uses a persistent SQLite document registry.
 - Document metadata preserves the source filename and source path.
 - PDF page metadata preserves the original 1-based page number.
 - The ingestion pipeline attaches the stable `document_id` before chunking.
@@ -656,7 +656,7 @@ The upload implementation:
 2. Streams the uploaded content to disk.
 3. Enforces the configured maximum upload size.
 4. Computes a SHA-256 document identity.
-5. Checks the in-memory document registry for duplicates.
+5. Checks the persistent SQLite document registry for duplicates.
 6. Runs document ingestion and chunking.
 7. Indexes the resulting chunks in ChromaDB.
 8. Registers the document after successful indexing.
@@ -702,6 +702,11 @@ Example request:
 
 The `top_k` and `filters` fields are optional.
 
+Query validation limits:
+- `question` must contain between 1 and 2,000 characters after whitespace normalization.
+- `top_k`, when supplied, must be a strict integer between 1 and 100.
+- Boolean values are not accepted as integers for `top_k`.
+
 Supported metadata filters:
 
 - `document_id`
@@ -741,7 +746,7 @@ The API uses HTTP status codes to distinguish client errors from unexpected serv
 | 422 | Request validation failure or no extractable document text |
 | 500 | Unexpected internal processing error |
 
-Unexpected internal errors are logged on the server, while generic error messages are returned to API clients to avoid exposing implementation details.
+Unexpected internal errors are logged on the server, while generic error messages are returned to API clients to avoid exposing implementation details. Invalid query and ingestion inputs also receive sanitized error messages; internal file paths and exception details are not returned to clients.
 
 ### Interactive API Documentation
 
@@ -1044,7 +1049,7 @@ python -m pytest
 
 ## Project Status
 
-**Current stage: Stage 7 — FastAPI Application**
+**Current stage: Stage 8 - Evaluation, Optimization, and Reliability**
 
 ### Implemented
 
@@ -1056,7 +1061,7 @@ python -m pytest
 - TXT loading with UTF-8 validation.
 - File-type-based document loader.
 - SHA-256 document identity.
-- In-memory duplicate registry.
+- Persistent SQLite document registry with duplicate detection.
 - Ingestion pipeline with document identity metadata.
 - Recursive character-based document chunking.
 - PDF page-level provenance preservation.
@@ -1120,7 +1125,7 @@ python -m pytest
 - API request and response testing.
 - Upload validation and error handling tests.
 
-**Current test suite: 200 passing tests.**
+**Current test suite: 301 passing tests.**
 
 ### Remaining Work
 
@@ -1128,8 +1133,8 @@ python -m pytest
 - Improve answer quality and citation accuracy.
 - Experiment with retrieval optimization and reranking.
 - Measure latency, reliability, and other performance characteristics.
-- Strengthen upload security and operational error recovery.
-- Add persistent document registry support.
+- Continue strengthening upload security and operational error recovery.
+- Evaluate retrieval and generation quality on larger datasets.
 - Add API authentication and authorization.
 - Prepare production configuration and deployment.
 - Verify the complete application with live external services.
