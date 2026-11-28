@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     documents_dir: Path = PROJECT_ROOT / "data" / "documents"
     chroma_dir: Path = PROJECT_ROOT / "data" / "chroma_db"
     chroma_collection: str = "research_documents"
+    database_path: Path = PROJECT_ROOT / "data" / "research_assistant.db"
 
     # Document uploads
     max_upload_size_bytes: int = Field(

@@ -1,4 +1,4 @@
-
+﻿
 import pytest
 
 from app.ingestion.document_registry import DocumentRegistry
@@ -9,7 +9,7 @@ def test_new_document_is_ingested(tmp_path):
     file_path = tmp_path / "research.txt"
     file_path.write_text("Research paper content", encoding="utf-8")
 
-    registry = DocumentRegistry()
+    registry = DocumentRegistry(tmp_path / "registry.db")
 
     result = ingest_document(file_path, registry)
 
@@ -24,7 +24,7 @@ def test_duplicate_document_is_skipped(tmp_path):
     file_path = tmp_path / "research.txt"
     file_path.write_text("Research paper content", encoding="utf-8")
 
-    registry = DocumentRegistry()
+    registry = DocumentRegistry(tmp_path / "registry.db")
 
     first_result = ingest_document(file_path, registry)
     second_result = ingest_document(file_path, registry)
@@ -44,7 +44,7 @@ def test_identical_files_with_different_names_are_duplicates(tmp_path):
     first_file.write_text(content, encoding="utf-8")
     second_file.write_text(content, encoding="utf-8")
 
-    registry = DocumentRegistry()
+    registry = DocumentRegistry(tmp_path / "registry.db")
 
     first_result = ingest_document(first_file, registry)
     second_result = ingest_document(second_file, registry)
@@ -57,7 +57,7 @@ def test_identical_files_with_different_names_are_duplicates(tmp_path):
 def test_modified_document_is_ingested_again(tmp_path):
     file_path = tmp_path / "research.txt"
 
-    registry = DocumentRegistry()
+    registry = DocumentRegistry(tmp_path / "registry.db")
 
     file_path.write_text("Original content", encoding="utf-8")
     first_result = ingest_document(file_path, registry)
@@ -84,7 +84,7 @@ def test_document_identity_is_added_to_all_pages(tmp_path):
 
     file_path.write_bytes(source_pdf.read_bytes())
 
-    registry = DocumentRegistry()
+    registry = DocumentRegistry(tmp_path / "registry.db")
 
     result = ingest_document(file_path, registry)
 
@@ -102,7 +102,7 @@ def test_failed_loading_does_not_register_document(
     file_path = tmp_path / "research.txt"
     file_path.write_text("Research content", encoding="utf-8")
 
-    registry = DocumentRegistry()
+    registry = DocumentRegistry(tmp_path / "registry.db")
 
     def mock_load_document(path):
         raise RuntimeError("Simulated loading failure")
@@ -134,7 +134,7 @@ def test_failed_chunking_does_not_register_document(
     file_path = tmp_path / "research.txt"
     file_path.write_text("Research content", encoding="utf-8")
 
-    registry = DocumentRegistry()
+    registry = DocumentRegistry(tmp_path / "registry.db")
 
     def mock_chunk_documents(documents):
         raise RuntimeError("Simulated chunking failure")
@@ -156,7 +156,7 @@ def test_document_can_be_ingested_without_registration(tmp_path):
     file_path = tmp_path / "research.txt"
     file_path.write_text("Research content", encoding="utf-8")
 
-    registry = DocumentRegistry()
+    registry = DocumentRegistry(tmp_path / "registry.db")
 
     result = ingest_document(
         file_path,

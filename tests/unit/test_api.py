@@ -268,7 +268,7 @@ def test_upload_endpoint_successfully_indexes_document(
     """Test successful upload, ingestion, indexing, and registration."""
 
     monkeypatch.setattr(main.settings, "documents_dir", tmp_path)
-    monkeypatch.setattr(main, "document_registry", DocumentRegistry())
+    monkeypatch.setattr(main, "document_registry", DocumentRegistry(tmp_path.parent / (tmp_path.name + "_registry.db")))
 
     def fake_ingest(file_path, registry, register=True):
         document_id = compute_file_hash(file_path)
@@ -333,7 +333,7 @@ def test_upload_endpoint_skips_duplicate_document(
     """Test that identical uploads are not indexed twice."""
 
     monkeypatch.setattr(main.settings, "documents_dir", tmp_path)
-    monkeypatch.setattr(main, "document_registry", DocumentRegistry())
+    monkeypatch.setattr(main, "document_registry", DocumentRegistry(tmp_path.parent / (tmp_path.name + "_registry.db")))
 
     def fake_ingest(file_path, registry, register=True):
         document_id = compute_file_hash(file_path)
@@ -429,7 +429,7 @@ def test_upload_endpoint_does_not_register_after_indexing_failure(
     """Test cleanup and deferred registration when indexing fails."""
 
     monkeypatch.setattr(main.settings, "documents_dir", tmp_path)
-    monkeypatch.setattr(main, "document_registry", DocumentRegistry())
+    monkeypatch.setattr(main, "document_registry", DocumentRegistry(tmp_path.parent / (tmp_path.name + "_registry.db")))
 
     def fake_ingest(file_path, registry, register=True):
         document_id = compute_file_hash(file_path)
@@ -473,7 +473,7 @@ def test_upload_endpoint_rejects_malformed_pdf(
     """Test malformed PDFs are rejected and uploaded files are cleaned up."""
 
     monkeypatch.setattr(main.settings, "documents_dir", tmp_path)
-    monkeypatch.setattr(main, "document_registry", DocumentRegistry())
+    monkeypatch.setattr(main, "document_registry", DocumentRegistry(tmp_path.parent / (tmp_path.name + "_registry.db")))
 
     content = b"This is not a valid PDF."
     document_id = hashlib.sha256(content).hexdigest()
@@ -504,7 +504,7 @@ def test_upload_endpoint_rejects_document_with_no_extractable_text(
     """Test that documents with no extracted text are not indexed."""
 
     monkeypatch.setattr(main.settings, "documents_dir", tmp_path)
-    monkeypatch.setattr(main, "document_registry", DocumentRegistry())
+    monkeypatch.setattr(main, "document_registry", DocumentRegistry(tmp_path.parent / (tmp_path.name + "_registry.db")))
 
     def fake_ingest(file_path, registry, register=True):
         return IngestionResult(
@@ -541,3 +541,102 @@ def test_http_responses_include_request_id(client):
 
     assert response.status_code == 200
     assert response.headers.get("X-Request-ID")
+def test_upload_endpoint_can_retry_after_indexing_failure(
+    client, monkeypatch, tmp_path
+):
+    """A failed indexing attempt must allow a successful retry."""
+
+    upload_dir = tmp_path / "uploads"
+    registry_path = tmp_path / "registry.db"
+
+    monkeypatch.setattr(main.settings, "documents_dir", upload_dir)
+    monkeypatch.setattr(
+        main,
+        "document_registry",
+        DocumentRegistry(registry_path),
+    )
+
+    def fake_ingest(file_path, registry, register=True):
+        document_id = compute_file_hash(file_path)
+
+        assert register is False
+
+        return IngestionResult(
+            document_id=document_id,
+            documents=[
+                Document(
+                    page_content="Research content",
+                    metadata={
+                        "chunk_id": f"{document_id}-chunk-1",
+                        "document_id": document_id,
+                    },
+                )
+            ],
+            skipped=False,
+        )
+
+    index_calls = []
+
+    def fake_index(chunks):
+        index_calls.append(chunks)
+
+        if len(index_calls) == 1:
+            raise RuntimeError("Simulated temporary indexing failure")
+
+        return [chunks[0].metadata["chunk_id"]]
+
+    monkeypatch.setattr(main, "ingest_document", fake_ingest)
+    monkeypatch.setattr(main, "index_chunks", fake_index)
+
+    uploaded_file = {
+        "file": (
+            "research.txt",
+            b"Research content",
+            "text/plain",
+        )
+    }
+
+    # First attempt: indexing fails.
+    first_response = client.post(
+        "/api/v1/documents/upload",
+        files=uploaded_file,
+    )
+
+    assert first_response.status_code == 500
+
+    document_id = hashlib.sha256(
+        b"Research content"
+    ).hexdigest()
+
+    assert not main.document_registry.is_registered(document_id)
+
+    # Failed upload must not leave a stored document behind.
+    assert list(upload_dir.iterdir()) == []
+
+    # Second attempt: indexing succeeds.
+    second_response = client.post(
+        "/api/v1/documents/upload",
+        files=uploaded_file,
+    )
+
+    assert second_response.status_code == 201
+    assert second_response.json()["skipped"] is False
+
+    assert main.document_registry.is_registered(document_id)
+
+    # Verify registration survives reopening the SQLite database.
+    reopened_registry = DocumentRegistry(registry_path)
+
+    assert reopened_registry.is_registered(document_id)
+
+    # Third attempt: duplicate is skipped.
+    third_response = client.post(
+        "/api/v1/documents/upload",
+        files=uploaded_file,
+    )
+
+    assert third_response.status_code == 200
+    assert third_response.json()["skipped"] is True
+
+    # Indexing happened only for the failed attempt and successful retry.
+    assert len(index_calls) == 2
