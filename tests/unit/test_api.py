@@ -159,7 +159,7 @@ def test_query_endpoint_rejects_invalid_top_k(client):
     assert response.status_code == 422
 
 
-@pytest.mark.parametrize("top_k", [101, True, -1])
+@pytest.mark.parametrize("top_k", [11, 101, True, -1])
 def test_query_endpoint_rejects_out_of_range_or_non_integer_top_k(
     client, top_k
 ):

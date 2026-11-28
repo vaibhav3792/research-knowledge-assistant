@@ -54,7 +54,7 @@ function getErrorMessage(error: unknown) {
 
 export default function ResearchWorkspace() {
   const [question, setQuestion] = useState('')
-  const [topK, setTopK] = useState('5')
+  const [topK, setTopK] = useState('4')
   const [result, setResult] = useState<QueryResponse | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
@@ -146,11 +146,10 @@ export default function ResearchWorkspace() {
                 disabled={isLoading}
               >
                 <option value="3">3 sources</option>
+                <option value="4">4 sources</option>
                 <option value="5">5 sources</option>
                 <option value="8">8 sources</option>
                 <option value="10">10 sources</option>
-                <option value="15">15 sources</option>
-                <option value="20">20 sources</option>
               </select>
             </div>
 
