@@ -535,3 +535,9 @@ def test_upload_endpoint_rejects_document_with_no_extractable_text(
     # The document must not be registered.
     document_id = hashlib.sha256(b"Some file content").hexdigest()
     assert not main.document_registry.is_registered(document_id)
+
+def test_http_responses_include_request_id(client):
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.headers.get("X-Request-ID")

@@ -16,6 +16,13 @@ from app.schemas.answer import AnswerResponse
 from app.schemas.query import QueryRequest
 from app.schemas.upload import UploadResponse
 
+from app.core.observability import (
+    observe_operation,
+    reset_request_id,
+    set_request_id,
+)
+
+
 logger = logging.getLogger(__name__)
 
 document_registry = DocumentRegistry()
@@ -26,6 +33,24 @@ app = FastAPI(
     version="0.1.0",
 )
 
+@app.middleware("http")
+async def observe_http_request(request, call_next):
+    request_id = uuid.uuid4().hex
+    token = set_request_id(request_id)
+
+    try:
+        with observe_operation("http_request") as metrics:
+            metrics["method"] = request.method
+            metrics["path"] = request.url.path
+
+            response = await call_next(request)
+
+            metrics["status_code"] = response.status_code
+            response.headers["X-Request-ID"] = request_id
+
+            return response
+    finally:
+        reset_request_id(token)
 
 @app.get("/health")
 def health_check() -> dict[str, str]:
@@ -42,8 +67,11 @@ def query_documents(request: QueryRequest) -> AnswerResponse:
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception:
-        logger.exception("Unexpected error during document retrieval.")
+    except Exception as exc:
+        logger.error(
+            "Unexpected error during document retrieval. error_type=%s",
+            type(exc).__name__,
+        )
         raise HTTPException(
             status_code=500,
             detail="An internal error occurred during document retrieval.",
@@ -54,8 +82,11 @@ def query_documents(request: QueryRequest) -> AnswerResponse:
             question=request.question,
             documents=documents,
         )
-    except Exception:
-        logger.exception("Unexpected error during answer generation.")
+    except Exception as exc:
+        logger.error(
+            "Unexpected error during answer generation. error_type=%s",
+            type(exc).__name__,
+        )
         raise HTTPException(
             status_code=500,
             detail="An internal error occurred during answer generation.",
@@ -151,8 +182,11 @@ def upload_document(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except Exception:
-            logger.exception("Unexpected error during document ingestion.")
+        except Exception as exc:
+            logger.error(
+                "Unexpected error during document ingestion. error_type=%s",
+                type(exc).__name__,
+            )
             raise HTTPException(
                 status_code=500,
                 detail="An internal error occurred during document ingestion.",
@@ -179,8 +213,11 @@ def upload_document(
 
         try:
             indexed_ids = index_chunks(result.documents)
-        except Exception:
-            logger.exception("Unexpected error during document indexing.")
+        except Exception as exc:
+            logger.error(
+                "Unexpected error during document indexing. error_type=%s",
+                type(exc).__name__,
+            )
             raise HTTPException(
                 status_code=500,
                 detail="An internal error occurred during document indexing.",
@@ -202,8 +239,11 @@ def upload_document(
             stored_path.unlink()
         raise
 
-    except Exception:
-        logger.exception("Unexpected error during document upload.")
+    except Exception as exc:
+        logger.error(
+            "Unexpected error during document upload. error_type=%s",
+            type(exc).__name__,
+        )
 
         if stored_path is not None and stored_path.exists():
             stored_path.unlink()

@@ -1,6 +1,7 @@
 from langchain_core.documents import Document
 
 from app.core.vector_store import get_vector_store
+from app.core.observability import observe_operation
 
 
 def index_chunks(
@@ -12,35 +13,35 @@ def index_chunks(
     Each chunk's deterministic chunk_id is used as its Chroma record ID.
     Re-indexing the same chunk therefore updates its existing record.
     """
+    with observe_operation("chunk_indexing") as metrics:
+        if not chunks:
+            metrics["chunk_count"] = 0
+            return []
 
-    # Nothing to index.
-    if not chunks:
-        return []
+        chunk_ids = []
 
-    # Extract and validate deterministic chunk IDs.
-    chunk_ids = []
+        for index, chunk in enumerate(chunks):
+            chunk_id = chunk.metadata.get("chunk_id")
 
-    for index, chunk in enumerate(chunks):
-        chunk_id = chunk.metadata.get("chunk_id")
+            if not isinstance(chunk_id, str) or not chunk_id.strip():
+                raise ValueError(
+                    f"Chunk at position {index} has no valid chunk_id."
+                )
 
-        if not isinstance(chunk_id, str) or not chunk_id.strip():
+            chunk_ids.append(chunk_id)
+
+        if len(chunk_ids) != len(set(chunk_ids)):
             raise ValueError(
-                f"Chunk at position {index} has no valid chunk_id."
+                "Duplicate chunk IDs found in the indexing batch."
             )
 
-        chunk_ids.append(chunk_id)
+        vector_store = get_vector_store()
 
-    # Prevent duplicate IDs within one indexing batch.
-    if len(chunk_ids) != len(set(chunk_ids)):
-        raise ValueError(
-            "Duplicate chunk IDs found in the indexing batch."
+        indexed_ids = vector_store.add_documents(
+            documents=chunks,
+            ids=chunk_ids,
         )
 
-    # Get the persistent vector store.
-    vector_store = get_vector_store()
+        metrics["chunk_count"] = len(indexed_ids)
 
-    # Add or update documents using their deterministic IDs.
-    return vector_store.add_documents(
-        documents=chunks,
-        ids=chunk_ids,
-    )
+        return indexed_ids

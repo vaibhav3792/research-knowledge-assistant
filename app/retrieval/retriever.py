@@ -3,6 +3,7 @@ from langchain_core.documents import Document
 
 from app.core.config import settings
 from app.core.vector_store import get_vector_store
+from app.core.observability import observe_operation
 
 
 ALLOWED_FILTER_FIELDS = {
@@ -61,44 +62,39 @@ def _build_metadata_filter(
     }
 
 
+
 def retrieve_documents(
     query: str,
     top_k: int | None = None,
     filters: dict | None = None,
 ) -> list[Document]:
-    """Retrieve the most relevant document chunks for a query.
+    """Retrieve the most relevant document chunks for a query."""
+    with observe_operation("retrieval") as metrics:
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("query must be a non-empty string.")
 
-    Args:
-        query: Natural-language search query.
-        top_k: Maximum number of chunks to retrieve. Defaults to
-            settings.retrieval_top_k.
-        filters: Optional metadata filters. Supported fields are
-            document_id, filename, and page_number.
+        if top_k is None:
+            top_k = settings.retrieval_top_k
+        elif (
+            isinstance(top_k, bool)
+            or not isinstance(top_k, int)
+            or top_k <= 0
+        ):
+            raise ValueError("top_k must be a positive integer.")
 
-    Returns:
-        A list of LangChain Documents, including their original metadata.
+        metadata_filter = _build_metadata_filter(filters)
 
-    Raises:
-        ValueError: If the query, top_k, or filters are invalid.
-    """
-    if not isinstance(query, str) or not query.strip():
-        raise ValueError("query must be a non-empty string.")
+        vector_store = get_vector_store()
 
-    if top_k is None:
-        top_k = settings.retrieval_top_k
-    elif isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
-        raise ValueError("top_k must be a positive integer.")
+        search_arguments = {
+            "query": query,
+            "k": top_k,
+        }
 
-    metadata_filter = _build_metadata_filter(filters)
+        if metadata_filter is not None:
+            search_arguments["filter"] = metadata_filter
 
-    vector_store = get_vector_store()
+        documents = vector_store.similarity_search(**search_arguments)
+        metrics["result_count"] = len(documents)
 
-    search_arguments = {
-        "query": query,
-        "k": top_k,
-    }
-
-    if metadata_filter is not None:
-        search_arguments["filter"] = metadata_filter
-
-    return vector_store.similarity_search(**search_arguments)
+        return documents

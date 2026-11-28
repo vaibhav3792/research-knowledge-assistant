@@ -5,7 +5,7 @@ from app.core.llm import get_llm
 from app.generation.context import format_context
 from app.generation.prompt import RAG_PROMPT
 from app.schemas.answer import AnswerResponse, Source
-
+from app.core.observability import observe_operation
 
 NO_CONTEXT_ANSWER = (
     "I could not find relevant information in the available documents "
@@ -65,41 +65,48 @@ def _build_sources(documents: list[Document]) -> list[Source]:
     return sources
 
 
+
 def generate_answer(
     question: str,
     documents: list[Document],
 ) -> AnswerResponse:
     """Generate an answer grounded in retrieved documents."""
+    with observe_operation("answer_generation") as metrics:
+        metrics["context_document_count"] = len(documents)
 
-    if not isinstance(question, str) or not question.strip():
-        raise ValueError("question must be a non-empty string")
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError("question must be a non-empty string")
 
-    context = format_context(documents)
+        context = format_context(documents)
 
-    if not context:
-        return AnswerResponse(
-            answer=NO_CONTEXT_ANSWER,
-            sources=[],
+        if not context:
+            metrics["llm_called"] = False
+            return AnswerResponse(
+                answer=NO_CONTEXT_ANSWER,
+                sources=[],
+            )
+
+        sources = _build_sources(documents)
+
+        messages = RAG_PROMPT.format_messages(
+            context=context,
+            question=question.strip(),
         )
 
-    sources = _build_sources(documents)
+        metrics["llm_called"] = True
+        response = get_llm().invoke(messages)
 
-    messages = RAG_PROMPT.format_messages(
-        context=context,
-        question=question.strip(),
-    )
+        if not isinstance(response.content, str):
+            raise TypeError("LLM returned an unexpected response format")
 
-    response = get_llm().invoke(messages)
+        answer = response.content.strip()
 
-    if not isinstance(response.content, str):
-        raise TypeError("LLM returned an unexpected response format")
+        if not answer:
+            raise ValueError("LLM returned an empty response")
 
-    answer = response.content.strip()
+        metrics["source_count"] = len(sources)
 
-    if not answer:
-        raise ValueError("LLM returned an empty response")
-
-    return AnswerResponse(
-        answer=answer,
-        sources=sources,
-    )
+        return AnswerResponse(
+            answer=answer,
+            sources=sources,
+        )
