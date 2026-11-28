@@ -1,18 +1,16 @@
+
 import json
+from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
+
+import scripts.evaluate_retrieval as evaluation_module
 
 from scripts.evaluate_retrieval import (
     create_evaluation_documents,
     load_evaluation_dataset,
 )
-
-
-from datetime import datetime
-from types import SimpleNamespace
-
-import scripts.evaluate_retrieval as evaluation_module
-
 
 
 @pytest.fixture
@@ -42,6 +40,11 @@ def valid_dataset():
                 "query_id": "q1",
                 "query": "How does RAG work?",
                 "relevant_chunk_ids": ["chunk-1"],
+                "reference_answer": (
+                    "RAG retrieves relevant context and uses it "
+                    "to generate a grounded answer."
+                ),
+                "expected_supporting_chunk_ids": ["chunk-1"],
             }
         ],
     }
@@ -54,6 +57,11 @@ def write_dataset(tmp_path, dataset):
         encoding="utf-8",
     )
     return dataset_path
+
+
+# ---------------------------------------------------------------------
+# Dataset loading and general validation
+# ---------------------------------------------------------------------
 
 
 def test_load_evaluation_dataset_accepts_valid_dataset(
@@ -90,11 +98,17 @@ def test_load_evaluation_dataset_rejects_non_object_root(tmp_path):
 def test_load_evaluation_dataset_rejects_empty_or_missing_sections(
     tmp_path, valid_dataset, field
 ):
-    dataset = valid_dataset.copy()
-    dataset[field] = []
+    valid_dataset[field] = []
 
     with pytest.raises(ValueError, match="non-empty"):
-        load_evaluation_dataset(write_dataset(tmp_path, dataset))
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+# ---------------------------------------------------------------------
+# Chunk validation
+# ---------------------------------------------------------------------
 
 
 def test_load_evaluation_dataset_rejects_non_object_chunk(
@@ -103,7 +117,9 @@ def test_load_evaluation_dataset_rejects_non_object_chunk(
     valid_dataset["chunks"][0] = "invalid"
 
     with pytest.raises(ValueError, match="Chunk at index 0"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
 
 
 @pytest.mark.parametrize("chunk_id", ["", "   ", None, 123])
@@ -113,7 +129,9 @@ def test_load_evaluation_dataset_rejects_invalid_chunk_id(
     valid_dataset["chunks"][0]["chunk_id"] = chunk_id
 
     with pytest.raises(ValueError, match="chunk_id"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
 
 
 def test_load_evaluation_dataset_rejects_duplicate_chunk_ids(
@@ -122,7 +140,9 @@ def test_load_evaluation_dataset_rejects_duplicate_chunk_ids(
     valid_dataset["chunks"][1]["chunk_id"] = "chunk-1"
 
     with pytest.raises(ValueError, match="Duplicate chunk ID"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
 
 
 @pytest.mark.parametrize("text", ["", "   ", None, 123])
@@ -132,7 +152,9 @@ def test_load_evaluation_dataset_rejects_invalid_chunk_text(
     valid_dataset["chunks"][0]["text"] = text
 
     with pytest.raises(ValueError, match="non-empty text"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
 
 
 @pytest.mark.parametrize("metadata", [None, [], "invalid"])
@@ -142,104 +164,10 @@ def test_load_evaluation_dataset_rejects_invalid_metadata(
     valid_dataset["chunks"][0]["metadata"] = metadata
 
     with pytest.raises(ValueError, match="metadata as a dictionary"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
 
-
-def test_load_evaluation_dataset_rejects_non_object_query(
-    tmp_path, valid_dataset
-):
-    valid_dataset["queries"][0] = "invalid"
-
-    with pytest.raises(ValueError, match="Query at index 0"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
-
-
-@pytest.mark.parametrize("query_id", ["", "   ", None, 123])
-def test_load_evaluation_dataset_rejects_invalid_query_id(
-    tmp_path, valid_dataset, query_id
-):
-    valid_dataset["queries"][0]["query_id"] = query_id
-
-    with pytest.raises(ValueError, match="query_id"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
-
-
-def test_load_evaluation_dataset_rejects_duplicate_query_ids(
-    tmp_path, valid_dataset
-):
-    valid_dataset["queries"].append(
-        {
-            "query_id": "q1",
-            "query": "Another question?",
-            "relevant_chunk_ids": ["chunk-2"],
-        }
-    )
-
-    with pytest.raises(ValueError, match="Duplicate query ID"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
-
-
-@pytest.mark.parametrize("query", ["", "   ", None, 123])
-def test_load_evaluation_dataset_rejects_invalid_query_text(
-    tmp_path, valid_dataset, query
-):
-    valid_dataset["queries"][0]["query"] = query
-
-    with pytest.raises(ValueError, match="non-empty query text"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
-
-
-def test_load_evaluation_dataset_rejects_empty_relevant_ids(
-    tmp_path, valid_dataset
-):
-    valid_dataset["queries"][0]["relevant_chunk_ids"] = []
-
-    with pytest.raises(ValueError, match="relevant_chunk_ids"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
-
-
-def test_load_evaluation_dataset_rejects_invalid_relevant_id(
-    tmp_path, valid_dataset
-):
-    valid_dataset["queries"][0]["relevant_chunk_ids"] = [""]
-
-    with pytest.raises(ValueError, match="invalid relevant chunk ID"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
-
-
-def test_load_evaluation_dataset_rejects_duplicate_relevant_ids(
-    tmp_path, valid_dataset
-):
-    valid_dataset["queries"][0]["relevant_chunk_ids"] = [
-        "chunk-1",
-        "chunk-1",
-    ]
-
-    with pytest.raises(ValueError, match="duplicate relevant chunk IDs"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
-
-
-def test_load_evaluation_dataset_rejects_unknown_chunk_references(
-    tmp_path, valid_dataset
-):
-    valid_dataset["queries"][0]["relevant_chunk_ids"] = ["unknown-chunk"]
-
-    with pytest.raises(ValueError, match="unknown chunk IDs"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
-
-
-def test_create_evaluation_documents_preserves_metadata(
-    valid_dataset,
-):
-    documents = create_evaluation_documents(valid_dataset["chunks"])
-
-    assert len(documents) == 2
-    assert documents[0].page_content == valid_dataset["chunks"][0]["text"]
-    assert documents[0].metadata == {
-        "document_id": "doc-1",
-        "filename": "rag.txt",
-        "chunk_id": "chunk-1",
-    }
 
 @pytest.mark.parametrize(
     "metadata_value",
@@ -256,7 +184,10 @@ def test_load_evaluation_dataset_rejects_unsupported_metadata_values(
     valid_dataset["chunks"][0]["metadata"]["extra"] = metadata_value
 
     with pytest.raises(ValueError, match="metadata"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
 
 @pytest.mark.parametrize(
     "metadata_value",
@@ -268,8 +199,266 @@ def test_load_evaluation_dataset_rejects_non_finite_metadata(
     valid_dataset["chunks"][0]["metadata"]["score"] = metadata_value
 
     with pytest.raises(ValueError, match="finite number"):
-        load_evaluation_dataset(write_dataset(tmp_path, valid_dataset))
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
 
+
+# ---------------------------------------------------------------------
+# Query structure and retrieval annotation validation
+# ---------------------------------------------------------------------
+
+
+def test_load_evaluation_dataset_rejects_non_object_query(
+    tmp_path, valid_dataset
+):
+    valid_dataset["queries"][0] = "invalid"
+
+    with pytest.raises(ValueError, match="Query at index 0"):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+@pytest.mark.parametrize("query_id", ["", "   ", None, 123])
+def test_load_evaluation_dataset_rejects_invalid_query_id(
+    tmp_path, valid_dataset, query_id
+):
+    valid_dataset["queries"][0]["query_id"] = query_id
+
+    with pytest.raises(ValueError, match="query_id"):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+def test_load_evaluation_dataset_rejects_duplicate_query_ids(
+    tmp_path, valid_dataset
+):
+    valid_dataset["queries"].append(
+        {
+            "query_id": "q1",
+            "query": "Another question?",
+            "relevant_chunk_ids": ["chunk-2"],
+            "reference_answer": (
+                "Vector databases enable semantic similarity search."
+            ),
+            "expected_supporting_chunk_ids": ["chunk-2"],
+        }
+    )
+
+    with pytest.raises(ValueError, match="Duplicate query ID"):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+@pytest.mark.parametrize("query", ["", "   ", None, 123])
+def test_load_evaluation_dataset_rejects_invalid_query_text(
+    tmp_path, valid_dataset, query
+):
+    valid_dataset["queries"][0]["query"] = query
+
+    with pytest.raises(ValueError, match="non-empty query text"):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+def test_load_evaluation_dataset_rejects_empty_relevant_ids(
+    tmp_path, valid_dataset
+):
+    valid_dataset["queries"][0]["relevant_chunk_ids"] = []
+
+    with pytest.raises(ValueError, match="relevant_chunk_ids"):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+def test_load_evaluation_dataset_rejects_invalid_relevant_id(
+    tmp_path, valid_dataset
+):
+    valid_dataset["queries"][0]["relevant_chunk_ids"] = [""]
+
+    with pytest.raises(ValueError, match="invalid relevant chunk ID"):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+def test_load_evaluation_dataset_rejects_duplicate_relevant_ids(
+    tmp_path, valid_dataset
+):
+    valid_dataset["queries"][0]["relevant_chunk_ids"] = [
+        "chunk-1",
+        "chunk-1",
+    ]
+
+    with pytest.raises(ValueError, match="duplicate relevant chunk IDs"):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+def test_load_evaluation_dataset_rejects_unknown_chunk_references(
+    tmp_path, valid_dataset
+):
+    valid_dataset["queries"][0]["relevant_chunk_ids"] = [
+        "unknown-chunk"
+    ]
+
+    with pytest.raises(ValueError, match="unknown chunk IDs"):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+# ---------------------------------------------------------------------
+# Answer evaluation annotation validation
+# ---------------------------------------------------------------------
+
+
+def test_load_evaluation_dataset_rejects_missing_reference_answer(
+    tmp_path, valid_dataset
+):
+    del valid_dataset["queries"][0]["reference_answer"]
+
+    with pytest.raises(
+        ValueError,
+        match="non-empty reference_answer",
+    ):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+@pytest.mark.parametrize("reference_answer", ["", "   "])
+def test_load_evaluation_dataset_rejects_empty_reference_answer(
+    tmp_path, valid_dataset, reference_answer
+):
+    valid_dataset["queries"][0]["reference_answer"] = reference_answer
+
+    with pytest.raises(
+        ValueError,
+        match="non-empty reference_answer",
+    ):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+def test_load_evaluation_dataset_rejects_missing_supporting_ids(
+    tmp_path, valid_dataset
+):
+    del valid_dataset["queries"][0]["expected_supporting_chunk_ids"]
+
+    with pytest.raises(
+        ValueError,
+        match="expected_supporting_chunk_ids",
+    ):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+def test_load_evaluation_dataset_rejects_empty_supporting_ids(
+    tmp_path, valid_dataset
+):
+    valid_dataset["queries"][0]["expected_supporting_chunk_ids"] = []
+
+    with pytest.raises(
+        ValueError,
+        match="expected_supporting_chunk_ids",
+    ):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+@pytest.mark.parametrize(
+    "supporting_ids",
+    [
+        [""],
+        ["   "],
+        [None],
+        [123],
+    ],
+)
+def test_load_evaluation_dataset_rejects_invalid_supporting_ids(
+    tmp_path, valid_dataset, supporting_ids
+):
+    valid_dataset["queries"][0][
+        "expected_supporting_chunk_ids"
+    ] = supporting_ids
+
+    with pytest.raises(
+        ValueError,
+        match="invalid expected supporting chunk ID",
+    ):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+def test_load_evaluation_dataset_rejects_duplicate_supporting_ids(
+    tmp_path, valid_dataset
+):
+    valid_dataset["queries"][0][
+        "expected_supporting_chunk_ids"
+    ] = ["chunk-1", "chunk-1"]
+
+    with pytest.raises(
+        ValueError,
+        match="duplicate expected supporting chunk IDs",
+    ):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+def test_load_evaluation_dataset_rejects_unknown_supporting_ids(
+    tmp_path, valid_dataset
+):
+    valid_dataset["queries"][0][
+        "expected_supporting_chunk_ids"
+    ] = ["unknown-chunk"]
+
+    with pytest.raises(
+        ValueError,
+        match="unknown expected supporting",
+    ):
+        load_evaluation_dataset(
+            write_dataset(tmp_path, valid_dataset)
+        )
+
+
+# ---------------------------------------------------------------------
+# Evaluation document creation
+# ---------------------------------------------------------------------
+
+
+def test_create_evaluation_documents_preserves_metadata(
+    valid_dataset,
+):
+    documents = create_evaluation_documents(valid_dataset["chunks"])
+
+    assert len(documents) == 2
+
+    assert documents[0].page_content == (
+        valid_dataset["chunks"][0]["text"]
+    )
+
+    assert documents[0].metadata == {
+        "document_id": "doc-1",
+        "filename": "rag.txt",
+        "chunk_id": "chunk-1",
+    }
+
+
+# ---------------------------------------------------------------------
+# Retrieval evaluation
+# ---------------------------------------------------------------------
 
 
 def test_evaluate_retrieval_returns_structured_report(
@@ -296,11 +485,13 @@ def test_evaluate_retrieval_returns_structured_report(
         "get_embeddings",
         lambda: object(),
     )
+
     monkeypatch.setattr(
         evaluation_module,
         "Chroma",
         FakeVectorStore,
     )
+
     monkeypatch.setattr(
         evaluation_module.settings,
         "embedding_model",
@@ -313,15 +504,19 @@ def test_evaluate_retrieval_returns_structured_report(
     )
 
     assert report["metadata"]["dataset_name"] == "evaluation.json"
+
     assert report["metadata"]["dataset_description"] == (
         "Test evaluation dataset"
     )
-    assert report["metadata"]["embedding_model"] == "test-embedding-model"
+
+    assert report["metadata"]["embedding_model"] == (
+        "test-embedding-model"
+    )
+
     assert report["metadata"]["top_k"] == 2
     assert report["metadata"]["chunk_count"] == 2
     assert report["metadata"]["query_count"] == 1
 
-    # Ensure the timestamp is a valid ISO-formatted datetime.
     datetime.fromisoformat(
         report["metadata"]["evaluation_timestamp"]
     )
@@ -353,6 +548,11 @@ def test_evaluate_retrieval_rejects_invalid_top_k(tmp_path):
             dataset_path=tmp_path / "unused.json",
             top_k=0,
         )
+
+
+# ---------------------------------------------------------------------
+# Report persistence and presentation
+# ---------------------------------------------------------------------
 
 
 def test_save_evaluation_report_creates_parent_directories(tmp_path):

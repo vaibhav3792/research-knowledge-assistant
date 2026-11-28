@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     llm_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     llm_max_tokens: int = Field(default=2048, gt=0)
 
+    # Evaluation judge
+    judge_model: str = "openai/gpt-oss-120b"
+    judge_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    judge_max_tokens: int = Field(default=2048, gt=0)
+
     # Embeddings
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_device: str = "cpu"

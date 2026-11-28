@@ -1,0 +1,614 @@
+{
+    "metadata": {
+        "dataset_name": "retrieval_eval.json",
+        "dataset_description": "Small baseline benchmark for evaluating semantic retrieval and answer generation in the Research & Knowledge Assistant.",
+        "evaluation_timestamp": "2026-11-28T05:37:12.569421+00:00",
+        "generation_model": "openai/gpt-oss-120b",
+        "judge_model": "openai/gpt-oss-120b",
+        "embedding_model": "BAAI/bge-small-en-v1.5",
+        "top_k": 4,
+        "chunk_count": 6,
+        "query_count": 6,
+        "judge_temperature": 0.0,
+        "judge_max_tokens": 2048
+    },
+    "aggregate_metrics": {
+        "faithfulness": {
+            "score": 0.9249999999999999,
+            "successful_queries": 6
+        },
+        "answer_relevance": {
+            "score": 1.0,
+            "successful_queries": 6
+        },
+        "context_relevance": {
+            "score": 1.0,
+            "successful_queries": 6
+        }
+    },
+    "aggregate_citation_metrics": {
+        "citation_validity": 1.0,
+        "citation_precision": 0.7916666666666666,
+        "citation_recall": 1.0,
+        "citation_coverage": 1.0
+    },
+    "evaluation_status": {
+        "faithfulness": {
+            "completed": 6,
+            "failed": 0,
+            "skipped": 0
+        },
+        "answer_relevance": {
+            "completed": 6,
+            "failed": 0,
+            "skipped": 0
+        },
+        "context_relevance": {
+            "completed": 6,
+            "failed": 0,
+            "skipped": 0
+        }
+    },
+    "query_results": [
+        {
+            "query_id": "q1",
+            "query": "How does retrieval augmented generation work?",
+            "answer": "Retrieval‑augmented generation (RAG) works by first **retrieving** text that is relevant to a user’s query and then **generating** a response that is grounded in that retrieved material.\n\n1. **Retrieval step** – A retriever encodes the query (and the documents in a collection) into dense vector embeddings. By comparing these vectors with a similarity measure, it selects passages that are most semantically similar to the query【SOURCE: embedding-002】.  \n   - The vectors are stored in a **vector database**, which enables fast similarity search over the stored embeddings【SOURCE: vector-001】.  \n   - Optionally, **metadata filtering** can be applied (e.g., by document ID, filename, or page) to restrict the search to a particular subset before or after the similarity ranking【SOURCE: vector-002】.\n\n2. **Generation step** – The retrieved passages are supplied as context to a language model. The model then generates an answer that incorporates the factual content from those passages, producing a response that is better grounded in external knowledge【SOURCE: rag-001】.\n\nIn short, RAG couples dense‑vector retrieval (often via a vector database) with a generative language model, using the retrieved text as grounding material for the final output.",
+            "retrieved_chunk_ids": [
+                "rag-001",
+                "embedding-002",
+                "vector-001",
+                "vector-002"
+            ],
+            "expected_supporting_chunk_ids": [
+                "rag-001"
+            ],
+            "answer_quality": {
+                "faithfulness": {
+                    "status": "completed",
+                    "result": {
+                        "claims": [
+                            {
+                                "claim": "Retrieval‑augmented generation (RAG) works by first retrieving text that is relevant to a user’s query and then generating a response that is grounded in that retrieved material.",
+                                "verdict": "supported",
+                                "explanation": "The rag-001 source states that RAG combines information retrieval with language generation, retrieving relevant external documents and providing their content as context to a language model to produce grounded answers."
+                            },
+                            {
+                                "claim": "A retriever encodes the query (and the documents in a collection) into dense vector embeddings.",
+                                "verdict": "supported",
+                                "explanation": "The embedding-002 source explains that dense retrieval encodes queries and documents into vectors using an embedding model."
+                            },
+                            {
+                                "claim": "By comparing these vectors with a similarity measure, it selects passages that are most semantically similar to the query.",
+                                "verdict": "supported",
+                                "explanation": "Embedding-002 notes that the retriever compares these vectors using a similarity measure to find relevant document passages."
+                            },
+                            {
+                                "claim": "The vectors are stored in a vector database, which enables fast similarity search over the stored embeddings.",
+                                "verdict": "supported",
+                                "explanation": "Vector-001 describes a vector database that stores numerical vector representations and supports similarity search by comparing query embeddings with stored embeddings."
+                            },
+                            {
+                                "claim": "Metadata filtering can be applied (e.g., by document ID, filename, or page) to restrict the search to a particular subset before or after the similarity ranking.",
+                                "verdict": "supported",
+                                "explanation": "Vector-002 states that metadata filtering restricts vector search results using attributes such as document identifiers, filenames, or page numbers, and that combining metadata filters with semantic similarity search helps narrow retrieval."
+                            },
+                            {
+                                "claim": "The retrieved passages are supplied as context to a language model.",
+                                "verdict": "supported",
+                                "explanation": "Rag-001 indicates that retrieved external documents are provided as context to a language model."
+                            },
+                            {
+                                "claim": "The model then generates an answer that incorporates the factual content from those passages, producing a response that is better grounded in external knowledge.",
+                                "verdict": "supported",
+                                "explanation": "Rag-001 mentions that this process helps produce grounded answers, implying the model uses the retrieved content to generate more factual responses."
+                            },
+                            {
+                                "claim": "RAG couples dense‑vector retrieval (often via a vector database) with a generative language model, using the retrieved text as grounding material for the final output.",
+                                "verdict": "supported",
+                                "explanation": "Combined evidence from rag-001, embedding-002, and vector-001 shows that RAG integrates dense‑vector retrieval stored in a vector database with a generative language model, using retrieved text as grounding."
+                            }
+                        ],
+                        "claim_count": 8,
+                        "supported_claim_count": 8,
+                        "unsupported_claim_count": 0,
+                        "uncertain_claim_count": 0,
+                        "faithfulness_score": 1.0
+                    },
+                    "error": null
+                },
+                "answer_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The generated answer clearly explains that RAG first retrieves relevant external documents (using embeddings and a vector database) and then feeds them as context to a language model to generate grounded answers, matching and expanding upon the reference answer."
+                    },
+                    "error": null
+                },
+                "context_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The context includes a clear description of Retrieval-Augmented Generation, explaining that it retrieves relevant documents and feeds them to a language model for grounded generation. Additional passages on dense retrieval, vector databases, and metadata filtering provide supporting details about the retrieval component, making the information directly useful for answering the question."
+                    },
+                    "error": null
+                }
+            },
+            "citation_metrics": {
+                "cited_chunk_ids": [
+                    "embedding-002",
+                    "vector-001",
+                    "vector-002",
+                    "rag-001"
+                ],
+                "valid_cited_chunk_ids": [
+                    "embedding-002",
+                    "rag-001",
+                    "vector-001",
+                    "vector-002"
+                ],
+                "invalid_citation_ids": [],
+                "missing_expected_chunk_ids": [],
+                "expected_not_retrieved_ids": [],
+                "duplicate_citation_count": 0,
+                "malformed_citation_count": 0,
+                "malformed_citations": [],
+                "citation_validity": 1.0,
+                "citation_precision": 0.25,
+                "citation_recall": 1.0,
+                "citation_coverage": 1.0
+            }
+        },
+        {
+            "query_id": "q2",
+            "query": "What are the main stages in a RAG pipeline?",
+            "answer": "The main stages of a Retrieval‑Augmented Generation (RAG) pipeline are:\n\n1. **Document ingestion** – loading the source documents into the system.  \n2. **Text chunking** – splitting the documents into smaller passages or chunks.  \n3. **Embedding generation** – encoding each chunk into a dense vector with an embedding model.  \n4. **Vector storage** – saving the embeddings (and associated metadata) in a vector database.  \n5. **Similarity‑based retrieval** – querying the vector store to find chunks whose embeddings are most similar to the input query.  \n6. **Answer generation** – feeding the retrieved passages as context to a language model, which generates a grounded response.\n\nThese steps are described in the retrieved document “rag_fundamentals.txt”【SOURCE: rag-002】.",
+            "retrieved_chunk_ids": [
+                "rag-002",
+                "vector-002",
+                "rag-001",
+                "embedding-002"
+            ],
+            "expected_supporting_chunk_ids": [
+                "rag-002"
+            ],
+            "answer_quality": {
+                "faithfulness": {
+                    "status": "completed",
+                    "result": {
+                        "claims": [
+                            {
+                                "claim": "Document ingestion – loading the source documents into the system.",
+                                "verdict": "supported",
+                                "explanation": "The context states that a typical RAG pipeline includes \"document ingestion\" as the first stage."
+                            },
+                            {
+                                "claim": "Text chunking – splitting the documents into smaller passages or chunks.",
+                                "verdict": "supported",
+                                "explanation": "The context lists \"text chunking\" as a component of a typical RAG pipeline."
+                            },
+                            {
+                                "claim": "Embedding generation – encoding each chunk into a dense vector with an embedding model.",
+                                "verdict": "supported",
+                                "explanation": "The context mentions \"embedding generation\" as one of the stages in a RAG pipeline."
+                            },
+                            {
+                                "claim": "Vector storage – saving the embeddings (and associated metadata) in a vector database.",
+                                "verdict": "supported",
+                                "explanation": "The context includes \"vector storage\" as part of the typical RAG pipeline."
+                            },
+                            {
+                                "claim": "Similarity‑based retrieval – querying the vector store to find chunks whose embeddings are most similar to the input query.",
+                                "verdict": "supported",
+                                "explanation": "The context refers to \"similarity-based retrieval\" as a stage in the pipeline."
+                            },
+                            {
+                                "claim": "Answer generation – feeding the retrieved passages as context to a language model, which generates a grounded response.",
+                                "verdict": "supported",
+                                "explanation": "The context describes \"answer generation using retrieved context\" as the final stage of a RAG pipeline."
+                            }
+                        ],
+                        "claim_count": 6,
+                        "supported_claim_count": 6,
+                        "unsupported_claim_count": 0,
+                        "uncertain_claim_count": 0,
+                        "faithfulness_score": 1.0
+                    },
+                    "error": null
+                },
+                "answer_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The generated answer lists all the stages mentioned in the reference answer—document ingestion, text chunking, embedding generation, vector storage, similarity‑based retrieval, and answer generation—providing a complete and accurate response to the question."
+                    },
+                    "error": null
+                },
+                "context_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The context explicitly lists the main stages of a RAG pipeline (document ingestion, chunking, embedding generation, vector storage, retrieval, and answer generation), directly answering the question."
+                    },
+                    "error": null
+                }
+            },
+            "citation_metrics": {
+                "cited_chunk_ids": [
+                    "rag-002"
+                ],
+                "valid_cited_chunk_ids": [
+                    "rag-002"
+                ],
+                "invalid_citation_ids": [],
+                "missing_expected_chunk_ids": [],
+                "expected_not_retrieved_ids": [],
+                "duplicate_citation_count": 0,
+                "malformed_citation_count": 0,
+                "malformed_citations": [],
+                "citation_validity": 1.0,
+                "citation_precision": 1.0,
+                "citation_recall": 1.0,
+                "citation_coverage": 1.0
+            }
+        },
+        {
+            "query_id": "q3",
+            "query": "How do vector databases perform semantic similarity search?",
+            "answer": "Vector databases enable semantic similarity search by first storing the **dense vector embeddings** of documents or other pieces of data. When a user submits a query, the same embedding model is used to convert the query text into a numerical vector. The database then **compares the query vector with the stored vectors** using a similarity measure (e.g., cosine similarity or inner‑product) and returns the items whose vectors are closest in the embedding space—i.e., those that are semantically similar to the query【SOURCE: vector-001】.  \n\nThe underlying premise is that **text embedding models map semantically related sentences to nearby points in the vector space**, so proximity of vectors directly reflects semantic similarity【SOURCE: embedding-001】. By performing nearest‑neighbor lookup on these vectors, the vector database retrieves the most relevant passages without relying on exact keyword matches.",
+            "retrieved_chunk_ids": [
+                "vector-001",
+                "embedding-002",
+                "vector-002",
+                "embedding-001"
+            ],
+            "expected_supporting_chunk_ids": [
+                "vector-001"
+            ],
+            "answer_quality": {
+                "faithfulness": {
+                    "status": "completed",
+                    "result": {
+                        "claims": [
+                            {
+                                "claim": "Vector databases store dense vector embeddings of documents or other pieces of data.",
+                                "verdict": "supported",
+                                "explanation": "The context states that a vector database stores numerical vector representations of data, which matches the claim."
+                            },
+                            {
+                                "claim": "When a user submits a query, the same embedding model is used to convert the query text into a numerical vector.",
+                                "verdict": "supported",
+                                "explanation": "The embedding context explains that dense retrieval encodes queries and documents into vectors using an embedding model."
+                            },
+                            {
+                                "claim": "The database compares the query vector with the stored vectors using a similarity measure (e.g., cosine similarity or inner‑product) and returns the items whose vectors are closest in the embedding space.",
+                                "verdict": "supported",
+                                "explanation": "The vector database context describes similarity search by comparing query embeddings with stored embeddings to identify semantically similar content, which implies using a similarity measure and returning the closest vectors."
+                            },
+                            {
+                                "claim": "Text embedding models map semantically related sentences to nearby points in the vector space, so proximity of vectors directly reflects semantic similarity.",
+                                "verdict": "supported",
+                                "explanation": "The embedding context states that semantically similar sentences should have vector representations that are close to each other in the embedding space."
+                            },
+                            {
+                                "claim": "By performing nearest‑neighbor lookup on these vectors, the vector database retrieves the most relevant passages without relying on exact keyword matches.",
+                                "verdict": "unsupported",
+                                "explanation": "The retrieved context does not mention nearest‑neighbor lookup nor the claim that retrieval avoids exact keyword matching."
+                            }
+                        ],
+                        "claim_count": 5,
+                        "supported_claim_count": 4,
+                        "unsupported_claim_count": 1,
+                        "uncertain_claim_count": 0,
+                        "faithfulness_score": 0.8
+                    },
+                    "error": null
+                },
+                "answer_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The generated answer fully explains that vector databases store document embeddings, embed the query, compare the query embedding with stored embeddings using similarity measures, and retrieve the most semantically similar items, which directly matches and expands upon the reference answer."
+                    },
+                    "error": null
+                },
+                "context_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The context includes a clear explanation that vector databases store embeddings and perform semantic similarity search by comparing query embeddings with stored embeddings using similarity measures, directly answering the question."
+                    },
+                    "error": null
+                }
+            },
+            "citation_metrics": {
+                "cited_chunk_ids": [
+                    "vector-001",
+                    "embedding-001"
+                ],
+                "valid_cited_chunk_ids": [
+                    "embedding-001",
+                    "vector-001"
+                ],
+                "invalid_citation_ids": [],
+                "missing_expected_chunk_ids": [],
+                "expected_not_retrieved_ids": [],
+                "duplicate_citation_count": 0,
+                "malformed_citation_count": 0,
+                "malformed_citations": [],
+                "citation_validity": 1.0,
+                "citation_precision": 0.5,
+                "citation_recall": 1.0,
+                "citation_coverage": 1.0
+            }
+        },
+        {
+            "query_id": "q4",
+            "query": "How can metadata filters restrict document retrieval?",
+            "answer": "Metadata filters limit what a vector search can return by applying constraints on the non‑semantic attributes of the stored items.  \nFor example, a filter can require that only documents with a particular identifier, filename, or page number be considered. When such a filter is applied, the retrieval system first discards any vectors that do not satisfy the specified metadata criteria, and then (or in combination with) the usual similarity comparison is performed on the remaining subset. This narrows the result set to a more relevant group of documents 【vector-002】.",
+            "retrieved_chunk_ids": [
+                "vector-002",
+                "rag-001",
+                "embedding-002",
+                "vector-001"
+            ],
+            "expected_supporting_chunk_ids": [
+                "vector-002"
+            ],
+            "answer_quality": {
+                "faithfulness": {
+                    "status": "completed",
+                    "result": {
+                        "claims": [
+                            {
+                                "claim": "Metadata filters limit what a vector search can return by applying constraints on the non‑semantic attributes of the stored items.",
+                                "verdict": "supported",
+                                "explanation": "The context states that \"Metadata filtering restricts vector search results using attributes such as document identifiers, filenames, or page numbers,\" which describes applying constraints on non‑semantic metadata to limit results."
+                            },
+                            {
+                                "claim": "A filter can require that only documents with a particular identifier, filename, or page number be considered.",
+                                "verdict": "supported",
+                                "explanation": "The context explicitly mentions that metadata filtering uses attributes such as \"document identifiers, filenames, or page numbers\" to restrict results."
+                            },
+                            {
+                                "claim": "When such a filter is applied, the retrieval system first discards any vectors that do not satisfy the specified metadata criteria.",
+                                "verdict": "supported",
+                                "explanation": "By saying metadata filtering \"restricts vector search results\" using those attributes, the implication is that vectors not matching the criteria are excluded before further processing."
+                            },
+                            {
+                                "claim": "Then (or in combination with) the usual similarity comparison is performed on the remaining subset.",
+                                "verdict": "supported",
+                                "explanation": "The context notes that \"Combining metadata filters with semantic similarity search helps narrow retrieval,\" indicating that after filtering, similarity comparison is applied to the filtered set."
+                            },
+                            {
+                                "claim": "This narrows the result set to a more relevant group of documents.",
+                                "verdict": "supported",
+                                "explanation": "The same sentence in the context says that combining metadata filters with similarity search \"helps narrow retrieval to a relevant subset,\" confirming the claim."
+                            }
+                        ],
+                        "claim_count": 5,
+                        "supported_claim_count": 5,
+                        "unsupported_claim_count": 0,
+                        "uncertain_claim_count": 0,
+                        "faithfulness_score": 1.0
+                    },
+                    "error": null
+                },
+                "answer_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The generated answer directly explains that metadata filters use attributes like document identifiers, filenames, and page numbers to limit retrieval, and describes how they narrow the result set, matching the reference answer."
+                    },
+                    "error": null
+                },
+                "context_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The first retrieved passage explicitly explains that metadata filters limit vector search results by using attributes like document IDs, filenames, or page numbers, directly answering how metadata filters can restrict document retrieval."
+                    },
+                    "error": null
+                }
+            },
+            "citation_metrics": {
+                "cited_chunk_ids": [
+                    "vector-002"
+                ],
+                "valid_cited_chunk_ids": [
+                    "vector-002"
+                ],
+                "invalid_citation_ids": [],
+                "missing_expected_chunk_ids": [],
+                "expected_not_retrieved_ids": [],
+                "duplicate_citation_count": 0,
+                "malformed_citation_count": 0,
+                "malformed_citations": [],
+                "citation_validity": 1.0,
+                "citation_precision": 1.0,
+                "citation_recall": 1.0,
+                "citation_coverage": 1.0
+            }
+        },
+        {
+            "query_id": "q5",
+            "query": "How do text embedding models represent semantic meaning?",
+            "answer": "Text embedding models turn pieces of text into **dense numerical vectors**. In the resulting vector space, the geometry is arranged so that sentences or phrases that are semantically alike end up with vectors that lie **close to one another**; the distance between vectors reflects how similar their meanings are【embedding-001】.",
+            "retrieved_chunk_ids": [
+                "embedding-001",
+                "embedding-002",
+                "vector-001",
+                "rag-001"
+            ],
+            "expected_supporting_chunk_ids": [
+                "embedding-001"
+            ],
+            "answer_quality": {
+                "faithfulness": {
+                    "status": "completed",
+                    "result": {
+                        "claims": [
+                            {
+                                "claim": "Text embedding models turn pieces of text into dense numerical vectors.",
+                                "verdict": "supported",
+                                "explanation": "The context states that \"Text embedding models convert text into dense numerical vectors,\" directly confirming this claim."
+                            },
+                            {
+                                "claim": "Sentences or phrases that are semantically alike end up with vectors that lie close to one another in the embedding space.",
+                                "verdict": "supported",
+                                "explanation": "The context notes that \"Semantically similar sentences should have vector representations that are close to each other in the embedding space,\" which supports this claim."
+                            },
+                            {
+                                "claim": "The distance between vectors reflects how similar their meanings are.",
+                                "verdict": "supported",
+                                "explanation": "By indicating that closeness of vectors corresponds to semantic similarity, the context implies that vector distance reflects meaning similarity."
+                            }
+                        ],
+                        "claim_count": 3,
+                        "supported_claim_count": 3,
+                        "unsupported_claim_count": 0,
+                        "uncertain_claim_count": 0,
+                        "faithfulness_score": 1.0
+                    },
+                    "error": null
+                },
+                "answer_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The generated answer fully captures the reference answer's key points: it explains that text embedding models convert text into dense numerical vectors and that semantically similar sentences are represented by vectors that are close together in the embedding space."
+                    },
+                    "error": null
+                },
+                "context_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The first snippet directly explains that text embedding models encode text as dense numerical vectors where semantic similarity is reflected by proximity in the embedding space, which directly answers how they represent meaning. The other snippets are peripheral but do not detract from the relevance."
+                    },
+                    "error": null
+                }
+            },
+            "citation_metrics": {
+                "cited_chunk_ids": [
+                    "embedding-001"
+                ],
+                "valid_cited_chunk_ids": [
+                    "embedding-001"
+                ],
+                "invalid_citation_ids": [],
+                "missing_expected_chunk_ids": [],
+                "expected_not_retrieved_ids": [],
+                "duplicate_citation_count": 0,
+                "malformed_citation_count": 0,
+                "malformed_citations": [],
+                "citation_validity": 1.0,
+                "citation_precision": 1.0,
+                "citation_recall": 1.0,
+                "citation_coverage": 1.0
+            }
+        },
+        {
+            "query_id": "q6",
+            "query": "How does dense retrieval find relevant document passages?",
+            "answer": "Dense retrieval works by first encoding the user’s query and each document (or document passage) into high‑dimensional vectors with an embedding model. The retriever then compares the query vector to the document vectors using a similarity measure (such as cosine similarity). Passages whose vectors are most similar to the query vector are returned as the relevant results【embedding-002】.",
+            "retrieved_chunk_ids": [
+                "embedding-002",
+                "vector-002",
+                "rag-002",
+                "rag-001"
+            ],
+            "expected_supporting_chunk_ids": [
+                "embedding-002"
+            ],
+            "answer_quality": {
+                "faithfulness": {
+                    "status": "completed",
+                    "result": {
+                        "claims": [
+                            {
+                                "claim": "Dense retrieval works by first encoding the user’s query and each document (or document passage) into high‑dimensional vectors with an embedding model.",
+                                "verdict": "supported",
+                                "explanation": "The context states that dense retrieval encodes queries and documents into vectors using an embedding model."
+                            },
+                            {
+                                "claim": "The retriever compares the query vector to the document vectors using a similarity measure.",
+                                "verdict": "supported",
+                                "explanation": "The context says the retriever compares these vectors using a similarity measure to find relevant passages."
+                            },
+                            {
+                                "claim": "Cosine similarity is used as a similarity measure in dense retrieval.",
+                                "verdict": "unsupported",
+                                "explanation": "The context mentions a similarity measure but does not specify cosine similarity."
+                            },
+                            {
+                                "claim": "Passages whose vectors are most similar to the query vector are returned as the relevant results.",
+                                "verdict": "supported",
+                                "explanation": "The context indicates that similarity comparison is used to find relevant document passages."
+                            }
+                        ],
+                        "claim_count": 4,
+                        "supported_claim_count": 3,
+                        "unsupported_claim_count": 1,
+                        "uncertain_claim_count": 0,
+                        "faithfulness_score": 0.75
+                    },
+                    "error": null
+                },
+                "answer_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The generated answer fully captures the reference answer: it explains that dense retrieval encodes queries and document passages into vectors, compares them using a similarity measure (e.g., cosine similarity), and returns the most similar passages as relevant."
+                    },
+                    "error": null
+                },
+                "context_relevance": {
+                    "status": "completed",
+                    "result": {
+                        "score": 5,
+                        "normalized_score": 1.0,
+                        "reasoning": "The first passage explicitly explains that dense retrieval encodes queries and documents into vectors and uses similarity comparison to locate relevant passages, directly answering the question."
+                    },
+                    "error": null
+                }
+            },
+            "citation_metrics": {
+                "cited_chunk_ids": [
+                    "embedding-002"
+                ],
+                "valid_cited_chunk_ids": [
+                    "embedding-002"
+                ],
+                "invalid_citation_ids": [],
+                "missing_expected_chunk_ids": [],
+                "expected_not_retrieved_ids": [],
+                "duplicate_citation_count": 0,
+                "malformed_citation_count": 0,
+                "malformed_citations": [],
+                "citation_validity": 1.0,
+                "citation_precision": 1.0,
+                "citation_recall": 1.0,
+                "citation_coverage": 1.0
+            }
+        }
+    ],
+    "limitations": [
+        "LLM judge scores are model-based estimates, not ground truth.",
+        "Faithfulness is evaluated at the factual-claim level.",
+        "Citation metrics check reference correctness, not semantic claim support.",
+        "Failed and skipped judge evaluations are excluded from score averages.",
+        "The evaluation dataset is a controlled benchmark and may not represent production queries."
+    ]
+}

@@ -27,8 +27,55 @@ DEFAULT_REPORT_DIR = (
 )
 
 
+def _validate_answer_annotations(
+    query_data: dict,
+    query_id: str,
+    chunk_ids: set[str],
+) -> None:
+    """Validate reference answers and expected supporting chunk IDs."""
+
+    reference_answer = query_data.get("reference_answer")
+
+    if (
+        not isinstance(reference_answer, str)
+        or not reference_answer.strip()
+    ):
+        raise ValueError(
+            f"Query '{query_id}' must have a non-empty reference_answer."
+        )
+
+    supporting_ids = query_data.get("expected_supporting_chunk_ids")
+
+    if not isinstance(supporting_ids, list) or not supporting_ids:
+        raise ValueError(
+            f"Query '{query_id}' must have a non-empty "
+            "expected_supporting_chunk_ids list."
+        )
+
+    if any(
+        not isinstance(chunk_id, str) or not chunk_id.strip()
+        for chunk_id in supporting_ids
+    ):
+        raise ValueError(
+            f"Query '{query_id}' contains an invalid expected supporting chunk ID."
+        )
+
+    if len(supporting_ids) != len(set(supporting_ids)):
+        raise ValueError(
+            f"Query '{query_id}' contains duplicate expected supporting chunk IDs."
+        )
+
+    unknown_ids = set(supporting_ids) - chunk_ids
+
+    if unknown_ids:
+        raise ValueError(
+            f"Query '{query_id}' references unknown expected supporting "
+            f"chunk IDs: {sorted(unknown_ids)}"
+        )
+
+
 def load_evaluation_dataset(dataset_path: Path) -> dict:
-    """Load and validate the retrieval evaluation dataset."""
+    """Load and validate the retrieval and answer evaluation dataset."""
 
     if not dataset_path.exists():
         raise FileNotFoundError(
@@ -162,6 +209,12 @@ def load_evaluation_dataset(dataset_path: Path) -> dict:
                 f"{sorted(unknown_ids)}"
             )
 
+        _validate_answer_annotations(
+            query_data=query_data,
+            query_id=query_id,
+            chunk_ids=chunk_ids,
+        )
+
     return dataset
 
 
@@ -213,8 +266,6 @@ def evaluate_retrieval(
 
     embeddings = get_embeddings()
 
-    # A unique collection isolates each evaluation run. It avoids accidentally
-    # reusing data from another run in the same Chroma client.
     vector_store = Chroma(
         collection_name=f"retrieval_eval_{uuid4().hex}",
         embedding_function=embeddings,
