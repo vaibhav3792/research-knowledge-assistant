@@ -45,3 +45,15 @@ def index_chunks(
         metrics["chunk_count"] = len(indexed_ids)
 
         return indexed_ids
+
+
+
+def delete_chunks(chunk_ids: list[str]) -> None:
+    """Delete indexed chunks by their deterministic Chroma IDs."""
+    with observe_operation("chunk_deletion") as metrics:
+        if not chunk_ids:
+            metrics["chunk_count"] = 0
+            return
+
+        get_vector_store().delete(ids=chunk_ids)
+        metrics["chunk_count"] = len(chunk_ids)

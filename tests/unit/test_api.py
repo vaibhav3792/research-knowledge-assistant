@@ -704,3 +704,67 @@ def test_upload_endpoint_cleans_up_file_when_ingestion_detects_duplicate(
     assert response.status_code == 200
     assert response.json()["skipped"] is True
     assert list(tmp_path.iterdir()) == []
+
+
+
+def test_upload_endpoint_rolls_back_indexing_when_registration_fails(
+    client, monkeypatch, tmp_path
+):
+    """Indexed chunks are deleted if SQLite registration fails."""
+
+    upload_dir = tmp_path / "uploads"
+    monkeypatch.setattr(main.settings, "documents_dir", upload_dir)
+
+    class FailingRegistry:
+        def is_registered(self, document_id):
+            return False
+
+        def register(self, document_id):
+            raise RuntimeError("Simulated SQLite failure")
+
+    monkeypatch.setattr(main, "document_registry", FailingRegistry())
+
+    def fake_ingest(file_path, registry, register=True):
+        document_id = compute_file_hash(file_path)
+        return IngestionResult(
+            document_id=document_id,
+            documents=[
+                Document(
+                    page_content="Research content",
+                    metadata={
+                        "chunk_id": "rollback-chunk",
+                        "document_id": document_id,
+                    },
+                )
+            ],
+            skipped=False,
+        )
+
+    indexed_ids = ["rollback-chunk"]
+    deleted_ids = []
+
+    monkeypatch.setattr(main, "ingest_document", fake_ingest)
+    monkeypatch.setattr(main, "index_chunks", lambda chunks: indexed_ids)
+    monkeypatch.setattr(
+        main,
+        "delete_chunks",
+        lambda chunk_ids: deleted_ids.extend(chunk_ids),
+    )
+
+    response = client.post(
+        "/api/v1/documents/upload",
+        files={
+            "file": (
+                "research.txt",
+                b"Research content",
+                "text/plain",
+            )
+        },
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "An internal error occurred during document registration."
+    )
+    assert deleted_ids == indexed_ids
+    assert list(upload_dir.iterdir()) == []

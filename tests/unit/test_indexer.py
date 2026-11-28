@@ -113,3 +113,35 @@ def test_vector_store_errors_are_propagated(monkeypatch):
 
     with pytest.raises(RuntimeError, match="Simulated indexing failure"):
         indexer.index_chunks(chunks)
+
+
+
+def test_delete_chunks_removes_ids(monkeypatch):
+    deleted_ids = []
+
+    class FakeVectorStore:
+        def delete(self, ids):
+            deleted_ids.extend(ids)
+
+    monkeypatch.setattr(
+        indexer,
+        "get_vector_store",
+        lambda: FakeVectorStore(),
+    )
+
+    indexer.delete_chunks(["chunk-1", "chunk-2"])
+
+    assert deleted_ids == ["chunk-1", "chunk-2"]
+
+
+def test_delete_chunks_with_empty_ids_does_not_initialize_store(monkeypatch):
+    def unexpected_vector_store():
+        raise AssertionError("Empty deletion must not initialize Chroma")
+
+    monkeypatch.setattr(
+        indexer,
+        "get_vector_store",
+        unexpected_vector_store,
+    )
+
+    indexer.delete_chunks([])

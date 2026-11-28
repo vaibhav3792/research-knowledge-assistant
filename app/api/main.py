@@ -9,7 +9,7 @@ from fastapi import FastAPI, File, HTTPException, Response, UploadFile, status
 from app.core.config import settings
 from app.generation.generator import generate_answer
 from app.ingestion.document_registry import DocumentRegistry
-from app.ingestion.indexer import index_chunks
+from app.ingestion.indexer import delete_chunks, index_chunks
 from app.ingestion.pipeline import ingest_document
 from app.retrieval.retriever import retrieve_documents
 from app.schemas.answer import AnswerResponse
@@ -244,7 +244,28 @@ def upload_document(
             ) from None
 
         # Register only after successful indexing.
-        document_registry.register(result.document_id)
+        # If registration fails, compensate by deleting the indexed chunks.
+        try:
+            document_registry.register(result.document_id)
+        except Exception as exc:
+            logger.error(
+                "Document registration failed after indexing. error_type=%s",
+                type(exc).__name__,
+            )
+
+            try:
+                delete_chunks(indexed_ids)
+            except Exception as rollback_exc:
+                logger.critical(
+                    "Failed to roll back indexed chunks after registration failure. "
+                    "error_type=%s",
+                    type(rollback_exc).__name__,
+                )
+
+            raise HTTPException(
+                status_code=500,
+                detail="An internal error occurred during document registration.",
+            ) from None
 
         return UploadResponse(
             document_id=result.document_id,
