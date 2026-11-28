@@ -242,6 +242,9 @@ def create_evaluation_documents(chunks: list[dict]) -> list[Document]:
 def evaluate_retrieval(
     dataset_path: Path = DEFAULT_DATASET_PATH,
     top_k: int | None = None,
+    strategy: str = "similarity",
+    fetch_k: int | None = None,
+    lambda_mult: float = 0.5,
 ) -> dict:
     """
     Run retrieval evaluation and return a structured report.
@@ -255,6 +258,27 @@ def evaluate_retrieval(
 
     if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
         raise ValueError("top_k must be a positive integer.")
+
+    if strategy not in {"similarity", "mmr"}:
+        raise ValueError("strategy must be 'similarity' or 'mmr'.")
+
+    if fetch_k is None:
+        fetch_k = max(top_k, 20)
+
+    if (
+        isinstance(fetch_k, bool)
+        or not isinstance(fetch_k, int)
+        or fetch_k < top_k
+    ):
+        raise ValueError("fetch_k must be an integer greater than or equal to top_k.")
+
+    if (
+        isinstance(lambda_mult, bool)
+        or not isinstance(lambda_mult, (int, float))
+        or not math.isfinite(lambda_mult)
+        or not 0 <= lambda_mult <= 1
+    ):
+        raise ValueError("lambda_mult must be a finite number between 0 and 1.")
 
     dataset = load_evaluation_dataset(dataset_path)
     documents = create_evaluation_documents(dataset["chunks"])
@@ -284,10 +308,18 @@ def evaluate_retrieval(
         query = query_data["query"]
         relevant_ids = set(query_data["relevant_chunk_ids"])
 
-        results = vector_store.similarity_search(
-            query=query,
-            k=top_k,
-        )
+        if strategy == "similarity":
+            results = vector_store.similarity_search(
+                query=query,
+                k=top_k,
+            )
+        else:
+            results = vector_store.max_marginal_relevance_search(
+                query=query,
+                k=top_k,
+                fetch_k=fetch_k,
+                lambda_mult=lambda_mult,
+            )
 
         retrieved_ids = [
             result.metadata["chunk_id"]
@@ -323,6 +355,9 @@ def evaluate_retrieval(
             "dataset_description": dataset.get("description"),
             "embedding_model": settings.embedding_model,
             "top_k": top_k,
+            "strategy": strategy,
+            "fetch_k": fetch_k,
+            "lambda_mult": lambda_mult,
             "chunk_count": len(documents),
             "query_count": len(dataset["queries"]),
             "evaluation_timestamp": datetime.now(
@@ -382,6 +417,7 @@ def print_evaluation_report(report: dict) -> None:
     print(f"Total chunks: {metadata['chunk_count']}")
     print(f"Total queries: {metadata['query_count']}")
     print(f"Evaluation K: {top_k}")
+    print(f"Retrieval strategy: {metadata.get('strategy', 'similarity')}")
     print("=" * 60)
 
     for result in report["query_results"]:
@@ -425,6 +461,27 @@ def main() -> None:
     )
 
     parser.add_argument(
+        "--strategy",
+        choices=["similarity", "mmr"],
+        default="similarity",
+        help="Retrieval strategy to evaluate.",
+    )
+
+    parser.add_argument(
+        "--fetch-k",
+        type=int,
+        default=None,
+        help="MMR candidate pool size. Must be greater than or equal to top-k.",
+    )
+
+    parser.add_argument(
+        "--lambda-mult",
+        type=float,
+        default=0.5,
+        help="MMR relevance/diversity balance between 0 and 1.",
+    )
+
+    parser.add_argument(
         "--output",
         type=Path,
         default=None,
@@ -433,7 +490,12 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    report = evaluate_retrieval(top_k=args.top_k)
+    report = evaluate_retrieval(
+        top_k=args.top_k,
+        strategy=args.strategy,
+        fetch_k=args.fetch_k,
+        lambda_mult=args.lambda_mult,
+    )
 
     output_path = args.output or build_default_output_path()
     saved_path = save_evaluation_report(report, output_path)

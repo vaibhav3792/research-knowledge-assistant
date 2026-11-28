@@ -369,17 +369,55 @@ The following results were obtained using the actual BGE embedding model and the
 
 ### Baseline Analysis
 
-The results illustrate the trade-off between retrieval precision and recall.
+The initial similarity-search baseline demonstrates the expected precision-recall trade-off as the number of retrieved chunks increases.
 
-- Increasing K from 2 to 4 improves recall from 0.750 to 0.833.
-- Precision decreases from 0.500 to 0.292 as more chunks are retrieved.
-- Both configurations achieve a hit rate of 1.000 on the current dataset.
-
-A smaller K returns fewer chunks and can reduce irrelevant context, while a larger K can improve evidence coverage at the cost of introducing additional context.
+- Smaller K values provide higher precision by returning fewer, more relevant chunks.
+- Larger K values improve recall by retrieving a broader range of potentially relevant evidence.
+- Hit Rate@K remains 1.0 across the evaluated configurations.
+- MRR remains 1.0, indicating that the first retrieved chunk is relevant for every query.
 
 **Evaluation limitation:** The current benchmark contains only six synthetic chunks and six manually curated queries. These results are an initial implementation baseline, not evidence of production retrieval quality. A larger and more representative evaluation dataset is required before drawing meaningful performance conclusions.
 
----
+### Retrieval Strategy Comparison: Similarity vs. MMR
+
+The evaluation script supports two retrieval strategies:
+
+- **Similarity search:** Retrieves chunks ranked by semantic similarity to the query.
+- **Maximum Marginal Relevance (MMR):** Balances query relevance with diversity among selected chunks.
+
+Similarity search remains the production default. MMR is currently available for controlled evaluation.
+
+Run MMR evaluation:
+
+```bash
+python -m scripts.evaluate_retrieval --strategy mmr --top-k 2
+python -m scripts.evaluate_retrieval --strategy mmr --top-k 4
+```
+
+MMR parameters:
+
+- `fetch_k`: Candidate pool size, greater than or equal to `top_k`. Defaults to the greater of 20 and `top_k`.
+- `lambda_mult`: Relevance/diversity balance from 0 to 1. Defaults to 0.5. Higher values favor relevance; lower values favor diversity.
+
+#### Experimental Results
+
+| Strategy | K | Precision@K | Recall@K | Hit Rate@K | MRR |
+| -------- | - | ----------- | -------- | ---------- | --- |
+| Similarity | 2 | 0.500 | 0.750 | 1.000 | 1.000 |
+| MMR | 2 | 0.500 | 0.750 | 1.000 | 1.000 |
+| Similarity | 4 | 0.292 | 0.833 | 1.000 | 1.000 |
+| MMR | 4 | 0.333 | 0.917 | 1.000 | 1.000 |
+
+#### Experimental Analysis
+
+- At K = 2, both strategies produce identical aggregate metrics.
+- At K = 4, MMR improves precision from 0.292 to 0.333 and recall from 0.833 to 0.917.
+- Hit Rate and MRR remain unchanged.
+- MMR appears promising for evidence coverage on this dataset.
+
+**Optimization decision:** Retain similarity search as the production default. Keep MMR as an evaluation option rather than changing production behavior based on this small benchmark.
+
+**Experimental limitation:** The benchmark contains only six chunks and six queries. These results are exploratory and do not establish that MMR will outperform similarity search on larger datasets. Further evaluation requires a larger corpus and manually validated relevance judgments.
 
 ## LLM Integration and Grounded Answer Generation
 

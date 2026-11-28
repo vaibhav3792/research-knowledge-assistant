@@ -612,3 +612,91 @@ def test_print_evaluation_report_displays_aggregate_metrics(capsys):
     assert "test-model" in output
     assert "Mean Reciprocal Rank: 0.800" in output
     assert "Average Precision@3: 0.500" in output
+
+
+def test_evaluate_retrieval_supports_mmr(
+    tmp_path, valid_dataset, monkeypatch
+):
+    dataset_path = write_dataset(tmp_path, valid_dataset)
+
+    class FakeMMRVectorStore:
+        last_arguments = None
+
+        def __init__(self, **kwargs):
+            pass
+
+        def add_documents(self, documents, ids):
+            pass
+
+        def max_marginal_relevance_search(
+            self, query, k, fetch_k, lambda_mult
+        ):
+            self.last_arguments = {
+                "query": query,
+                "k": k,
+                "fetch_k": fetch_k,
+                "lambda_mult": lambda_mult,
+            }
+            return [
+                SimpleNamespace(metadata={"chunk_id": "chunk-1"})
+            ]
+
+    monkeypatch.setattr(
+        evaluation_module,
+        "get_embeddings",
+        lambda: object(),
+    )
+    monkeypatch.setattr(
+        evaluation_module,
+        "Chroma",
+        FakeMMRVectorStore,
+    )
+
+    report = evaluation_module.evaluate_retrieval(
+        dataset_path=dataset_path,
+        top_k=2,
+        strategy="mmr",
+        fetch_k=5,
+        lambda_mult=0.3,
+    )
+
+    assert report["metadata"]["strategy"] == "mmr"
+    assert report["metadata"]["fetch_k"] == 5
+    assert report["metadata"]["lambda_mult"] == 0.3
+    assert report["query_results"][0]["retrieved_chunk_ids"] == [
+        "chunk-1"
+    ]
+
+
+@pytest.mark.parametrize(
+    "strategy",
+    ["invalid", "", None],
+)
+def test_evaluate_retrieval_rejects_invalid_strategy(strategy):
+    with pytest.raises(ValueError, match="strategy"):
+        evaluation_module.evaluate_retrieval(strategy=strategy)
+
+
+@pytest.mark.parametrize(
+    "fetch_k",
+    [0, -1, 1, 2.5, "5", True],
+)
+def test_evaluate_retrieval_rejects_invalid_fetch_k(fetch_k):
+    with pytest.raises(ValueError, match="fetch_k"):
+        evaluation_module.evaluate_retrieval(
+            top_k=2,
+            strategy="mmr",
+            fetch_k=fetch_k,
+        )
+
+
+@pytest.mark.parametrize(
+    "lambda_mult",
+    [-0.1, 1.1, float("nan"), float("inf"), True, "0.5"],
+)
+def test_evaluate_retrieval_rejects_invalid_lambda_mult(lambda_mult):
+    with pytest.raises(ValueError, match="lambda_mult"):
+        evaluation_module.evaluate_retrieval(
+            strategy="mmr",
+            lambda_mult=lambda_mult,
+        )
