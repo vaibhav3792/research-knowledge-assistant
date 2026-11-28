@@ -33,3 +33,11 @@ data/raw/*.pdf
 data/*.db
 data/*.db-shm
 data/*.db-wal
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Uploaded and generated research documents
+data/documents/
