@@ -1,9 +1,10 @@
+# FOLIO — A Space for Thoughtful Research
 
-# Research & Knowledge Assistant
+FOLIO is an AI-powered research workspace built using **React, FastAPI, LangChain, Retrieval-Augmented Generation (RAG), Sentence Transformers, Groq, and ChromaDB**.
 
-An AI-powered document intelligence system built using **LangChain, Retrieval-Augmented Generation (RAG), Sentence Transformers, and ChromaDB**.
+The application allows users to upload research documents, explore their contents, and ask questions that are answered using evidence retrieved from those documents.
 
-The application ingests research documents, processes them into metadata-rich chunks, indexes their embeddings, retrieves relevant evidence through semantic search, and generates answers grounded in the retrieved documents.
+Documents are processed into metadata-rich chunks, indexed as vector embeddings, and retrieved through semantic search. The retrieved evidence is passed to an LLM to generate grounded answers with structured source references.
 
 The project emphasizes modular architecture, traceable source metadata, retrieval evaluation, grounded generation, REST API integration, and reliable testing.
 
@@ -20,91 +21,68 @@ The project emphasizes modular architecture, traceable source metadata, retrieva
 - Abstain when no relevant context is available.
 - Evaluate retrieval and generation independently.
 - Expose document ingestion and question answering through a REST API.
+- Provide a clean, responsive research workspace through a React frontend.
 - Build a modular, testable, and extensible AI application.
 
 ## Architecture
 
-The system follows a modular architecture with separate ingestion, indexing, retrieval, generation, and API components.
+FOLIO follows a modular architecture with separate frontend, API, ingestion, indexing, retrieval, and generation components.
 
 ```text
-                  Research Documents
-                          |
-                          v
-                   FastAPI Upload
-                          |
-                          v
-                  Ingestion Pipeline
-                          |
-           +--------------+--------------+
-           |              |              |
-           v              v              v
-        PDF/TXT      Document Hashing   Validation
-        Loading      & Identity
-           |
-           v
-        Text Splitting
-           |
-           v
-        Metadata Preservation
-           |
-           v
-        Document Chunks
-           |
-           v
-        Indexing Module
-           |
-           v
-        Embedding Model
-           |
-           v
-        Persistent ChromaDB
-
-
-                    User Query
-                        |
-                        v
-                  FastAPI Query
-                        |
-                        v
-                 Retrieval Module
-                        |
-               +--------+--------+
-               |        |        |
-               v        v        v
-            Query    Semantic  Metadata
-          Embedding  Search    Filtering
-               |
-               v
-         Retrieved Evidence
-               |
-               v
-         Context Formatting
-               |
-               v
-         Prompt Construction
-               |
-               v
-             Groq LLM
-               |
-               v
-         Grounded Answer
-               |
-               v
-        Structured Response
-        + Source References
+                         FOLIO
+                           |
+               +-----------+-----------+
+               |                       |
+               v                       v
+          React Frontend           FastAPI Backend
+               |                       |
+       +-------+--------+       +------+------+
+       |       |        |       |             |
+       v       v        v       v             v
+    Overview Documents Research Upload       Query
+                       Workspace  |             |
+                                  v             v
+                           Ingestion       Retrieval
+                              |               |
+                              v               v
+                         PDF/TXT Loading  Semantic Search
+                              |               |
+                              v               v
+                         Document         Retrieved
+                         Identity         Evidence
+                              |               |
+                              v               v
+                         Chunking        Context Formatting
+                              |               |
+                              v               v
+                         Embeddings      Prompt Construction
+                              |               |
+                              v               v
+                         ChromaDB          Groq LLM
+                                              |
+                                              v
+                                        Grounded Answer
+                                              |
+                                              v
+                                      Structured Response
+                                      + Source References
 ```
 
 The major architectural components are independently testable.
 
+- **Frontend:** Provides the FOLIO interface for document uploads and document-grounded research queries.
 - **API:** Exposes document upload, retrieval, and grounded answer generation through REST endpoints.
 - **Ingestion:** Handles document loading, identity, duplicate detection, and chunking.
 - **Indexing:** Handles embedding generation and persistent vector storage.
 - **Retrieval:** Handles semantic search and metadata filtering.
 - **Generation:** Handles context formatting, prompt construction, LLM invocation, and source references.
+- **Evaluation:** Provides offline tools for measuring retrieval performance, answer quality, and citation metrics.
 
 The API layer orchestrates the existing application modules without moving their underlying responsibilities into endpoint handlers.
 
 ## Technology Stack
+
+### Backend
 
 | Component | Technology |
 |---|---|
@@ -126,6 +104,22 @@ The API layer orchestrates the existing application modules without moving their
 | Multipart upload handling | python-multipart |
 | Configuration | Pydantic Settings |
 | Testing | pytest, HTTPX, FastAPI TestClient |
+
+### Frontend
+
+| Component | Technology |
+|---|---|
+| UI library | React 19 |
+| Programming language | TypeScript |
+| Build tool | Vite |
+| Styling | Tailwind CSS |
+| Routing | React Router |
+| API communication | Axios |
+| Icons | Lucide React |
+| Markdown rendering | React Markdown |
+| Markdown extensions | Remark GFM |
+| Linting | ESLint |
+| Formatting | Prettier |
 
 ## Initial RAG Configuration
 
@@ -170,6 +164,8 @@ Documents are identified using SHA-256 hashes of their original file contents.
 - Identical file contents receive the same document identity.
 - Modified file contents receive a different identity.
 - Duplicate detection uses a persistent SQLite document registry.
+- Registered document identities survive application restarts.
+- The registry uses SQLite's atomic `INSERT OR IGNORE` operation for duplicate-safe registration.
 - Document metadata preserves the source filename and source path.
 - PDF page metadata preserves the original 1-based page number.
 - The ingestion pipeline attaches the stable `document_id` before chunking.
@@ -208,8 +204,6 @@ Chunk identities are generated using the document identity, source segment, chun
 The ingestion pipeline registers a document only after loading and chunking complete successfully when registration is enabled.
 
 The API upload workflow uses deferred registration: it registers the document only after successful vector indexing.
-
-The document registry currently performs in-memory duplicate detection. Its state does not persist across application restarts.
 
 ---
 
@@ -324,6 +318,7 @@ The evaluation process does not modify the production vector database.
 | Precision@K | Number of relevant retrieved chunks divided by K |
 | Recall@K | Number of relevant retrieved chunks divided by the total number of known relevant chunks |
 | Hit Rate@K | 1 if at least one relevant chunk is retrieved; otherwise 0 |
+| MRR | Mean Reciprocal Rank of the first relevant retrieved chunk |
 
 Metrics are calculated independently for each query and then macro-averaged across all evaluation queries.
 
@@ -341,10 +336,22 @@ Specify a different retrieval depth:
 python -m scripts.evaluate_retrieval --top-k 2
 ```
 
+Evaluate using MMR:
+
+```powershell
+python -m scripts.evaluate_retrieval --strategy mmr --top-k 2
+```
+
 The evaluation dataset is stored at:
 
 ```text
 data/evaluation/retrieval_eval.json
+```
+
+Evaluation reports are saved under:
+
+```text
+data/evaluation/reports/
 ```
 
 The evaluation script validates the dataset before running retrieval. Validation includes:
@@ -387,13 +394,6 @@ The evaluation script supports two retrieval strategies:
 
 Similarity search remains the production default. MMR is currently available for controlled evaluation.
 
-Run MMR evaluation:
-
-```bash
-python -m scripts.evaluate_retrieval --strategy mmr --top-k 2
-python -m scripts.evaluate_retrieval --strategy mmr --top-k 4
-```
-
 MMR parameters:
 
 - `fetch_k`: Candidate pool size, greater than or equal to `top_k`. Defaults to the greater of 20 and `top_k`.
@@ -402,7 +402,7 @@ MMR parameters:
 #### Experimental Results
 
 | Strategy | K | Precision@K | Recall@K | Hit Rate@K | MRR |
-| -------- | - | ----------- | -------- | ---------- | --- |
+|---|---:|---:|---:|---:|---:|
 | Similarity | 2 | 0.500 | 0.750 | 1.000 | 1.000 |
 | MMR | 2 | 0.500 | 0.750 | 1.000 | 1.000 |
 | Similarity | 4 | 0.292 | 0.833 | 1.000 | 1.000 |
@@ -419,9 +419,11 @@ MMR parameters:
 
 **Experimental limitation:** The benchmark contains only six chunks and six queries. These results are exploratory and do not establish that MMR will outperform similarity search on larger datasets. Further evaluation requires a larger corpus and manually validated relevance judgments.
 
+---
+
 ## LLM Integration and Grounded Answer Generation
 
-Stage 6 introduces the LLM generation layer using Groq and LangChain's `ChatGroq` integration.
+The generation layer uses Groq and LangChain's `ChatGroq` integration.
 
 The generation module receives a user question and retrieved LangChain Documents, constructs source-aware context, invokes the configured LLM, and returns a structured answer.
 
@@ -596,7 +598,7 @@ The implementation has been verified through the automated test suite. A success
 
 ## REST API
 
-Stage 7 introduces a FastAPI application that exposes document ingestion, retrieval, and grounded answer generation through HTTP endpoints.
+The FastAPI application exposes document ingestion, retrieval, and grounded answer generation through HTTP endpoints.
 
 The API layer connects the existing application modules without moving their underlying responsibilities into endpoint handlers.
 
@@ -703,6 +705,7 @@ Example request:
 The `top_k` and `filters` fields are optional.
 
 Query validation limits:
+
 - `question` must contain between 1 and 2,000 characters after whitespace normalization.
 - `top_k`, when supplied, must be a strict integer between 1 and 100.
 - Boolean values are not accepted as integers for `top_k`.
@@ -763,15 +766,132 @@ These interfaces allow API endpoints to be explored and tested without writing a
 
 The current implementation has several limitations that are important when considering production deployment:
 
-- Duplicate detection uses an in-memory registry. Its state does not survive application restarts.
 - The health endpoint is a liveness check, not a dependency readiness check.
 - Upload validation relies primarily on file extensions. File-signature and content-type validation can be strengthened.
 - The upload size limit is enforced while writing the uploaded file. A production deployment should also configure request-size limits at the server or reverse-proxy layer.
 - A failed indexing operation does not currently guarantee transactional rollback of potentially partially written ChromaDB records.
-- Concurrent duplicate uploads are not protected by a dedicated locking mechanism.
-- The current API does not implement authentication or authorization.
+- The application does not implement authentication or authorization.
 
 These are recognized areas for future hardening rather than capabilities claimed by the current implementation.
+
+---
+
+## FOLIO Frontend
+
+The frontend is built with React 19, TypeScript, and Vite.
+
+It provides the primary user interface for uploading documents and asking questions about the available research material.
+
+The interface follows an editorial, minimal design direction focused on readability, clear hierarchy, and a distraction-free research experience.
+
+### Main Areas
+
+The application has three primary destinations:
+
+**Overview**
+
+The entry point to the application, introducing the research workspace and providing access to the main workflows.
+
+**Research Workspace**
+
+Allows users to submit research questions and review generated answers with their associated source references.
+
+**Documents**
+
+Provides the document upload workflow and displays the documents uploaded during the active frontend session.
+
+### Frontend and Backend Integration
+
+The frontend communicates with the FastAPI backend using Axios.
+
+The main API operations are:
+
+| Operation | Endpoint |
+|---|---|
+| Document upload | `POST /api/v1/documents/upload` |
+| Research query | `POST /api/v1/query` |
+| Health check | `GET /health` |
+
+During local development, the Vite server proxies `/api` and `/health` requests to `http://127.0.0.1:8000`.
+
+The frontend does not implement its own document processing, embedding, retrieval, or generation logic. These responsibilities remain in the backend.
+
+### Frontend Scope
+
+The current frontend intentionally focuses on the core research workflow.
+
+It does not include:
+
+- A separate library-management dashboard.
+- Document deletion.
+- An evaluation dashboard or evaluation history.
+- Analytics or fabricated usage metrics.
+- Additional document-management features beyond the existing upload workflow.
+
+The Documents view currently presents a session-based upload list. It should not be interpreted as a persistent document-management dashboard.
+
+---
+
+## Evaluation Tools
+
+The repository also contains offline evaluation tools for measuring retrieval performance, answer quality, and citation metrics.
+
+These tools are intended for development and experimentation. They are not separate pages in the FOLIO frontend.
+
+### Retrieval Evaluation
+
+The retrieval evaluation script is:
+
+```text
+scripts/evaluate_retrieval.py
+```
+
+It evaluates semantic similarity search and MMR using a controlled dataset and reports metrics such as:
+
+- Precision@K
+- Recall@K
+- Hit Rate@K
+- Mean Reciprocal Rank
+
+### Answer and Citation Evaluation
+
+The answer evaluation script is:
+
+```text
+scripts/evaluate_answers.py
+```
+
+It uses the evaluation dataset to generate answers and assess answer quality and citation metrics.
+
+The evaluation includes:
+
+- Faithfulness.
+- Answer relevance.
+- Context relevance.
+- Citation validity.
+- Citation precision.
+- Citation recall.
+- Citation coverage.
+
+The answer-quality evaluation uses an LLM judge. Its scores are model-based estimates, not ground truth.
+
+Failed and skipped judge evaluations are tracked separately and excluded from successful-score averages.
+
+### Running Answer Evaluation
+
+Run the default answer evaluation:
+
+```powershell
+python -m scripts.evaluate_answers
+```
+
+The script generates an evaluation report under:
+
+```text
+data/evaluation/reports/
+```
+
+Evaluation outputs are useful for development analysis. They should not be interpreted as proof of production answer quality, especially while the benchmark remains small.
 
 ---
 
@@ -783,7 +903,6 @@ research-knowledge-assistant/
 +-- app/
 |   |
 |   +-- api/
-|   |   +-- __init__.py
 |   |   +-- main.py
 |   |
 |   +-- core/
@@ -792,8 +911,13 @@ research-knowledge-assistant/
 |   |   +-- llm.py
 |   |   +-- vector_store.py
 |   |
+|   +-- evaluation/
+|   |   +-- answer_metrics.py
+|   |   +-- citation_metrics.py
+|   |   +-- judge.py
+|   |   +-- prompts.py
+|   |
 |   +-- generation/
-|   |   +-- __init__.py
 |   |   +-- context.py
 |   |   +-- generator.py
 |   |   +-- prompt.py
@@ -808,16 +932,31 @@ research-knowledge-assistant/
 |   |   +-- pipeline.py
 |   |   +-- txt_loader.py
 |   |
+|   +-- observability/
+|   |
 |   +-- retrieval/
-|   |   +-- __init__.py
 |   |   +-- retriever.py
 |   |   +-- evaluation.py
 |   |
 |   +-- schemas/
-|       +-- __init__.py
 |       +-- answer.py
 |       +-- query.py
 |       +-- upload.py
+|
++-- frontend/
+|   |
+|   +-- src/
+|   |   +-- App.tsx
+|   |   +-- DocumentsPage.tsx
+|   |   +-- ResearchWorkspace.tsx
+|   |   +-- App.css
+|   |   +-- index.css
+|   |   +-- main.tsx
+|   |
+|   +-- package.json
+|   +-- vite.config.ts
+|   +-- tsconfig.json
+|   +-- README.md
 |
 +-- data/
 |   +-- raw/
@@ -825,9 +964,11 @@ research-knowledge-assistant/
 |   +-- chroma_db/
 |   +-- evaluation/
 |       +-- retrieval_eval.json
+|       +-- reports/
 |
 +-- scripts/
 |   +-- evaluate_retrieval.py
+|   +-- evaluate_answers.py
 |
 +-- tests/
 |   |
@@ -861,6 +1002,12 @@ Raw research PDFs, environment secrets, and generated vector database files are 
 
 ## Setup
 
+### Requirements
+
+- Python 3.12
+- Node.js and npm
+- A Groq API key
+
 ### 1. Clone the repository
 
 ```powershell
@@ -868,14 +1015,14 @@ git clone https://github.com/vaibhav3792/research-knowledge-assistant.git
 cd research-knowledge-assistant
 ```
 
-### 2. Create and activate a virtual environment
+### 2. Create and activate a Python virtual environment
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-### 3. Install dependencies
+### 3. Install backend dependencies
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -897,25 +1044,21 @@ GROQ_API_KEY=your_groq_api_key
 
 Never commit `.env` or expose API keys publicly.
 
-### 5. Run the test suite
+### 5. Run the backend test suite
 
 ```powershell
-python -m pytest -v
+python -m pytest -q
 ```
 
-### 6. Run retrieval evaluation
+### 6. Start the backend API
+
+From the repository root:
 
 ```powershell
-python -m scripts.evaluate_retrieval
+python -m uvicorn app.api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### 7. Start the API server
-
-```powershell
-python -m uvicorn app.api.main:app --reload
-```
-
-The application will be available at:
+The backend will be available at:
 
 ```text
 http://127.0.0.1:8000
@@ -927,13 +1070,52 @@ Open the interactive API documentation:
 http://127.0.0.1:8000/docs
 ```
 
-The `--reload` option is intended for development. It automatically restarts the server when application code changes.
+Keep this terminal running.
+
+### 7. Install frontend dependencies
+
+Open a second terminal and navigate to the frontend directory:
+
+```powershell
+cd frontend
+npm install
+```
+
+### 8. Start the FOLIO frontend
+
+```powershell
+npm run dev -- --host=127.0.0.1
+```
+
+Open the frontend at:
+
+```text
+http://localhost:5173
+```
+
+Keep both the frontend and backend running while using the application locally.
+
+### 9. Verify the frontend
+
+From the `frontend` directory:
+
+Run linting:
+
+```powershell
+npm run lint
+```
+
+Create a production build:
+
+```powershell
+npm run build
+```
 
 ---
 
 ## Configuration
 
-Application settings are centrally managed through Pydantic Settings in `app/core/config.py`.
+Backend application settings are centrally managed through Pydantic Settings in `app/core/config.py`.
 
 Environment variables can override default values.
 
@@ -962,11 +1144,13 @@ The available configuration parameters include:
 
 Refer to `.env.example` for the complete configuration template.
 
+Frontend development configuration is maintained separately in `frontend/vite.config.ts`.
+
 ---
 
 ## Testing
 
-The project uses pytest for unit and integration testing.
+The project uses pytest for backend unit and integration testing.
 
 ### Unit Tests
 
@@ -980,6 +1164,7 @@ Unit tests validate individual components independently, including:
 - Indexing validation.
 - Retrieval.
 - Retrieval evaluation.
+- Answer-quality and citation evaluation.
 - Context formatting and answer generation.
 - API request validation.
 - Document upload handling.
@@ -1019,37 +1204,66 @@ The tests cover:
 
 External LLM calls are mocked in unit tests so that the test suite remains deterministic and does not require live Groq API requests.
 
-### Current Test Status
+### Frontend Verification
 
-**200 tests passed.**
+The frontend is checked using ESLint and the production build process.
 
-The current test suite covers ingestion, chunking, indexing, retrieval, evaluation, grounded answer generation, and API functionality.
-
-Run the full test suite:
+Commands:
 
 ```powershell
-python -m pytest
+cd frontend
+npm run lint
+npm run build
+```
+
+### Current Verification Status
+
+The latest recorded local verification completed successfully:
+
+- **Backend:** 306 tests passed.
+- **Frontend:** ESLint passed.
+- **Frontend:** Production build passed.
+- **Application:** Local frontend and backend startup and the main research workflow were manually checked.
+
+These results describe the latest recorded verification run. They do not imply production deployment or production-scale validation.
+
+Run the backend test suite:
+
+```powershell
+python -m pytest -q
 ```
 
 ---
 
 ## Development Roadmap
 
-1. **Stage 1 — Foundations and Architecture:** Project setup, dependencies, configuration, architecture, and design decisions. Completed.
-2. **Stage 2 — Document Ingestion:** PDF and TXT loading, document hashing, duplicate detection, metadata handling, and ingestion pipeline. Completed.
-3. **Stage 3 — Document Processing and Chunking:** Recursive character splitting, metadata propagation, deterministic chunk identities, pipeline integration, and chunking tests. Completed.
-4. **Stage 4 — Embeddings and Vector Indexing:** Local embedding integration, persistent ChromaDB, deterministic chunk indexing, duplicate-safe upserts, and persistence tests. Completed.
-5. **Stage 5 — Retrieval Engineering:** Semantic similarity search, metadata filtering, source tracking, retrieval metrics, evaluation dataset, and robustness testing. Completed.
-6. **Stage 6 — LLM Integration and Grounded Answer Generation:** Groq integration, prompt construction, context assembly, grounded answers, structured source references, and no-context handling. Implementation and automated tests completed.
-7. **Stage 7 — FastAPI Application:** FastAPI application, health endpoint, document upload, query endpoint, request/response schemas, validation, error handling, upload size limits, and API tests. Completed.
-8. **Stage 8 — Evaluation and Optimization:** Expand retrieval and generation evaluation, answer quality analysis, failure analysis, latency measurement, and reliability improvements.
-9. **Stage 9 — Deployment:** Production configuration, deployment, environment secrets, persistent storage, and live verification.
+| Area | Status |
+|---|---|
+| Foundations and architecture | Completed |
+| Document ingestion and processing | Completed |
+| Embeddings and vector indexing | Completed |
+| Retrieval engineering | Completed |
+| Grounded answer generation | Implemented |
+| FastAPI application | Implemented |
+| Retrieval evaluation | Implemented |
+| Answer-quality and citation evaluation | Implemented |
+| FOLIO React frontend | Implemented |
+| Production deployment | Remaining |
+
+### Future Development
+
+1. **Evaluation Expansion:** Expand retrieval and answer evaluation datasets and analyze failure cases.
+2. **Retrieval Optimization:** Explore reranking and other retrieval improvements using larger benchmarks.
+3. **Reliability:** Measure latency, reliability, and performance under more realistic workloads.
+4. **Security:** Strengthen upload validation and add authentication and authorization where required.
+5. **Deployment:** Prepare production configuration, hosting, secrets management, and persistent storage.
+6. **Live Verification:** Verify the complete application with live external services and a deployed environment.
 
 ---
 
 ## Project Status
 
-**Current stage: Stage 8 - Evaluation, Optimization, and Reliability**
+**Core application implemented. Production deployment remains future work.**
 
 ### Implemented
 
@@ -1084,10 +1298,10 @@ python -m pytest
 - Metadata filtering by document ID, filename, and page number.
 - Combined metadata filtering.
 - Retrieval input validation and error handling.
-- Precision@K, Recall@K, and Hit Rate@K implementation.
+- Precision@K, Recall@K, Hit Rate@K, and MRR implementation.
 - Evaluation dataset and dataset validation.
 - Retrieval evaluation using real BGE embeddings.
-- K=2 and K=4 baseline comparisons.
+- Similarity and MMR strategy comparison.
 
 #### LLM Integration and Generation
 
@@ -1103,6 +1317,15 @@ python -m pytest
 - Validation of generated LLM responses.
 - Mock-based generation unit tests.
 
+#### Evaluation
+
+- Offline retrieval evaluation.
+- Answer-quality evaluation.
+- Citation metric evaluation.
+- LLM-as-judge evaluation.
+- Structured JSON evaluation reports.
+- Tracking of completed, failed, and skipped judge evaluations.
+
 #### REST API
 
 - FastAPI application entrypoint.
@@ -1113,19 +1336,32 @@ python -m pytest
 - Streaming upload size enforcement.
 - Temporary upload file handling and cleanup.
 - Document hashing and duplicate upload handling.
+- Persistent SQLite document registration.
 - Integration of upload, ingestion, and vector indexing.
 - Integration of retrieval and grounded generation through the query API.
 - Safe HTTP error responses and server-side exception logging.
 - API unit tests using FastAPI TestClient.
 
-#### Testing
+#### FOLIO Frontend
 
-- Unit testing across implemented components.
+- React and TypeScript frontend.
+- Vite development and production build configuration.
+- Overview page.
+- Research Workspace.
+- Documents upload interface.
+- Backend API integration using Axios.
+- Source references displayed with research answers.
+- Responsive application layout.
+- Simplified navigation focused on the main research workflow.
+
+#### Testing and Verification
+
+- Unit testing across implemented backend components.
 - Integration testing for vector storage and retrieval.
 - API request and response testing.
 - Upload validation and error handling tests.
-
-**Current test suite: 301 passing tests.**
+- Frontend linting.
+- Frontend production build.
 
 ### Remaining Work
 
@@ -1135,7 +1371,7 @@ python -m pytest
 - Measure latency, reliability, and other performance characteristics.
 - Continue strengthening upload security and operational error recovery.
 - Evaluate retrieval and generation quality on larger datasets.
-- Add API authentication and authorization.
+- Add API authentication and authorization where required.
 - Prepare production configuration and deployment.
 - Verify the complete application with live external services.
 
@@ -1160,5 +1396,8 @@ This project emphasizes practical AI Engineering skills:
 - Understanding multipart file uploads and validation.
 - Handling API errors and application logging.
 - Testing LLM applications without depending on live API calls.
+- Evaluating answer quality and citation metrics.
+- Building a React and TypeScript frontend.
+- Integrating frontend workflows with backend APIs.
 - Improving answer quality, citation accuracy, and system reliability.
-- Deploying a functional AI application.
+- Preparing and deploying a functional AI application.
